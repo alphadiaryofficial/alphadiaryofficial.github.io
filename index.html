@@ -190,6 +190,21 @@ dialog::backdrop{background:#1b1f3b66}
     <div class="seg" id="viewSeg"><button data-v="cards">Cards</button><button data-v="table">Table</button></div>
     <label class="row" style="color:var(--ink)">Sort <select id="posSort" style="width:auto;min-height:38px;padding:6px 8px"><option value="val">Value</option><option value="pnl">P&amp;L</option><option value="ret">% P&amp;L</option><option value="risk">Risk</option><option value="sym">Name</option></select></label>
     <button class="btn alt sm" id="posCsv" type="button">Download CSV</button>
+    <button class="btn alt sm" id="posImportOpen" type="button">Import CSV</button>
+  </div>
+  <div class="card" id="posImportBox" style="margin-bottom:16px" hidden>
+    <h3 style="margin-top:0">Import positions</h3>
+    <p class="note">Load your broker's holdings file (Zerodha, Dhan, Groww, Angel One, Fyers…) or a positions CSV downloaded here. Each row becomes an opening <b>buy</b> at its average price, with no charges added, so your average cost matches the broker's. Columns are matched by name: <b>Symbol</b> (or Instrument), <b>Qty</b> and <b>Avg price</b> (or Avg. cost, or Invested); optionally <b>LTP</b>, <b>Since</b> (buy date), <b>Stop loss</b>, <b>Target</b> and <b>Exchange</b>.</p>
+    <label>CSV file <input type="file" id="piFile" accept=".csv,.tsv,.txt,text/csv"></label>
+    <details style="margin-top:8px"><summary>Or paste the rows</summary><textarea id="piPaste" rows="5" placeholder="Instrument,Qty.,Avg. cost,LTP&#10;RELIANCE,20,1360.5,1442"></textarea></details>
+    <div class="form" style="margin-top:10px;padding:0;box-shadow:none;border:0;background:none">
+      <label>Buy date for rows without one<input type="date" id="piDate"></label>
+      <label>Setup<input id="piSetup" value="Imported position"></label>
+    </div>
+    <label class="row" style="color:var(--ink);gap:8px;margin-top:6px;flex-wrap:nowrap;align-items:flex-start"><input type="radio" name="piMode" value="add" checked style="width:auto;min-height:0;margin-top:4px"> Add every row as a new buy</label>
+    <label class="row" style="color:var(--ink);gap:8px;margin-top:6px;flex-wrap:nowrap;align-items:flex-start"><input type="radio" name="piMode" value="sync" style="width:auto;min-height:0;margin-top:4px"> Only add what's missing: buy the extra shares where the file holds more than the app</label>
+    <label class="row" style="color:var(--ink);gap:8px;margin-top:6px;flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" id="piDeposit" style="width:auto;min-height:0;margin-top:4px"> Also add a deposit for their cost, so your cash doesn't go down</label>
+    <div class="row" style="margin-top:12px"><button class="btn" id="piImport">Import</button><span class="note" id="piNote" style="margin:0"></span></div>
   </div>
   <div id="posBox"></div>
   <div id="caBox" class="card" style="margin-top:16px" hidden></div>
@@ -802,7 +817,7 @@ function renderPos(){
   [...$('viewSeg').children].forEach(x=>x.classList.toggle('on',x.dataset.v===S.view));
   const priceNote=h=>h.stale?'last trade price':(h.src==='sheet'?'sheet · ':h.src==='NSE close'?'NSE close · ':'manual · ')+esc(h.priceDate===today()&&h.priceTime?h.priceTime:fmtS(h.priceDate));
   const riskTxt=h=>h.sl==null?'<span class="mute">No SL</span>':h.risk?`<span class="down">${pp(h.risk/assets,2)}</span>`:'<span class="up">In profit</span>';
-  renderCA();
+  renderCA();if(H.length&&$('pos').classList.contains('on'))ensureHistory();
   if(!H.length){$('posBox').innerHTML='<p class="mute">No open positions.</p>';return}
   if(S.view==='cards'){
     $('posBox').innerHTML='<div class="pcards">'+H.map(h=>`<article class="pc"><header><div><b>${esc(h.sym)}</b><br><small class="mute">${+h.qty.toFixed(4)} qty · since ${esc(fmtD(h.first))}</small></div><div class="r ${cls(h.pnl)}">${inr(h.pnl)}<br><small>${pct(h.ret,2)}</small></div></header>
@@ -884,6 +899,37 @@ function exportLedger(){
     ...p.xch.map(x=>({d:x.date,o:4,kind:'Other charge',what:[x.type,x.note].filter(Boolean).join(' – '),amt:-x.amt}))].sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.o-b.o);
   let bal=0;const rows=ev.map(e=>{bal+=e.amt;return[e.d,e.kind,e.what,e.amt>0?e.amt:null,e.amt<0?-e.amt:null,e.chg??null,bal]});
   download(fileName('cash-ledger'),toCsv(['Date','Type','Details','Money in','Money out','Of which charges','Cash balance'],rows),'text/csv');toast(`Downloaded ${rows.length} entries · cash now ${cmp(bal)}`)}
+// Holdings file → opening buys at the broker's average price (charges set to 0 so the average matches).
+function importPositions(txt){
+  const rows=parseCSV(txt);if(rows.length<2)return toast('Need a header row and at least one position');
+  const h=rows[0].map(x=>x.trim().toLowerCase().replace(/\s+/g,' ')),find=(names,skip)=>{for(const exact of[true,false])for(const n of names){const i=h.findIndex(x=>!x.includes('%')&&!(skip&&skip.test(x))&&(exact?x===n:x.includes(n)));if(i>=0)return i}return -1};
+  const ci={sym:find(['symbol','tradingsymbol','trading symbol','instrument','stock','scrip','security','stock name','name','company']),qty:find(['qty','qty.','quantity','net qty','shares','units','available qty','holding qty'],/value|price|avg|cost/),
+    avg:find(['avg price','avg. cost','avg cost','average price','average cost','buy avg','buy average','avg. price','avg','cost price','buy price','purchase price']),inv:find(['invested','invested value','buy value','investment','total cost','cost value']),
+    ltp:find(['ltp','last price','current price','cmp','market price','close price','last traded price']),since:find(['since','buy date','purchase date','date'],/price/),
+    sl:find(['stop loss','sl','stoploss','stop']),tgt:find(['target','tgt']),exch:find(['exchange','exch'])};
+  if(ci.sym<0||ci.qty<0||(ci.avg<0&&ci.inv<0))return toast('Could not find Symbol, Qty and Avg price (or Invested) columns');
+  const g=(r,i)=>{if(i<0)return null;const t=String(r[i]??'').trim().replace(/[₹,\s]/g,'').replace(/^\((.*)\)$/,'-$1').replace('−','-');return t===''||!isFinite(+t)?null:+t};
+  const p=P(),mode=document.querySelector('[name=piMode]:checked').value,dflt=$('piDate').value||today(),setup=$('piSetup').value.trim();
+  const held=Object.fromEntries(C.holds.map(x=>[x.sym,x.qty])),seen=new Set(),out=[],prices=[],skipped=[],more=[];
+  for(const r of rows.slice(1)){
+    let sym=String(r[ci.sym]??'').trim().toUpperCase().replace(/^(NSE|BSE|BOM)[:_ ]/,'').replace(/-(EQ|BE|BZ|SM|ST)$/,'').replace(/\s+/g,'');
+    const q=g(r,ci.qty);if(!sym||sym==='TOTAL'||!q||q<=0){if(sym&&sym!=='TOTAL')skipped.push(sym);continue}
+    const avg=g(r,ci.avg)??(g(r,ci.inv)!=null?g(r,ci.inv)/q:null);if(!(avg>0)){skipped.push(sym);continue}
+    const date=(ci.since>=0&&parseDate(String(r[ci.since]||'')))||dflt,ex=ci.exch>=0?String(r[ci.exch]||'').toUpperCase():'';
+    let qty=q;if(mode==='sync'){const have=(held[sym]||0)-(seen.has(sym)?0:0);qty=+(q-have).toFixed(6);if(qty<0)more.push(`${sym} (app ${+have.toFixed(4)}, file ${q})`);if(qty<=0){seen.add(sym);continue}held[sym]=q}
+    seen.add(sym);
+    // the file shows today's quantity: undo splits/bonuses after the buy date, which the app applies again
+    const off=new Set(p.caOff||[]),F=(CA.by[sym]||[]).filter(a=>a.d>date&&a.d<=today()&&!off.has(sym+'|'+a.d)&&(!a.kind.endsWith('?')||(p.caOn||[]).includes(sym+'|'+a.d))).reduce((f,a)=>f*a.f,1);
+    out.push({id:uid(),date,sym,side:'BUY',qty:+(qty/F).toFixed(6),price:Math.round(avg*F*1e4)/1e4,exch:/BSE|BOM/.test(ex)?'BSE':'NSE',chg:0,sl:nz(g(r,ci.sl)||null),tgt:nz(g(r,ci.tgt)||null),setup,notes:'Imported position'});
+    const l=g(r,ci.ltp);if(l>0)prices.push([sym,l])}
+  if(!out.length)return toast(mode==='sync'?'Nothing missing: the app already holds at least these quantities'+(more.length?'':''):'No valid rows found'+(skipped.length?` (skipped ${skipped.slice(0,5).join(', ')})`:''));
+  dropSample();p.trades.push(...out);
+  for(const[sym,v]of prices)if(!S.prices[sym]||S.prices[sym].src==='manual'||S.prices[sym].d!==today())S.prices[sym]={p:v,d:today(),t:nowTime(),src:'manual'};
+  const cost=out.reduce((a,t)=>a+t.qty*t.price,0);// same in rupees either way
+  if($('piDeposit').checked){const byDate={};for(const t of out)byDate[t.date]=(byDate[t.date]||0)+t.qty*t.price;for(const[d,a]of Object.entries(byDate))p.funds.push({id:uid(),date:d,type:'dep',amt:Math.round(a*100)/100,note:'For imported positions'})}
+  save();$('piPaste').value='';$('piFile').value='';render();
+  $('piNote').textContent=(more.length?`The app holds more than the file for ${more.join(', ')}: add those sells yourself. `:'')+(skipped.length?`Skipped ${skipped.join(', ')} (no quantity or price).`:'');
+  toast(`Added ${out.length} position${out.length>1?'s':''} worth ${cmp(cost)} at cost`+(prices.length?`, ${prices.length} prices`:''))}
 function renderTrades(){
   const q=$('q').value.trim().toLowerCase(),side=$('qSide').value,setup=$('qSetup').value;
   const setups=[...new Set(P().trades.map(t=>t.setup).filter(Boolean))].sort();
@@ -1365,7 +1411,8 @@ $('nb_add').onclick=()=>{const name=$('nb_name').value.trim(),code=$('nb_code').
 $('navRefresh').onclick=()=>refreshNavs(true);
 $('csvImport').onclick=()=>importCSV($('csvIn').value,$('csvReplace').checked);
 $('csvFile').onchange=async e=>{const f=e.target.files[0];if(f){$('csvIn').value=await f.text();e.target.value=''}};
-$('exportCsv').onclick=()=>exportTrades(true);$('tradesCsv').onclick=()=>exportTrades(false);$('closedCsv').onclick=exportClosed;$('posCsv').onclick=exportPositions;$('fundCsvOut').onclick=exportFunds;$('ledgerCsv').onclick=exportLedger;$('statsCsv').onclick=exportStats;
+$('exportCsv').onclick=()=>exportTrades(true);$('tradesCsv').onclick=()=>exportTrades(false);$('closedCsv').onclick=exportClosed;$('posCsv').onclick=exportPositions;$('posImportOpen').onclick=()=>{const b=$('posImportBox');b.hidden=!b.hidden;if(!$('piDate').value)$('piDate').value=today();if(!b.hidden)b.scrollIntoView({block:'nearest'})};
+$('piImport').onclick=async()=>{const f=$('piFile').files[0];const txt=f?await f.text():$('piPaste').value;if(!txt.trim())return toast('Choose a CSV file or paste the rows');importPositions(txt)};$('fundCsvOut').onclick=exportFunds;$('ledgerCsv').onclick=exportLedger;$('statsCsv').onclick=exportStats;
 $('exportJson').onclick=()=>download('trade-journal-backup-'+today()+'.json',JSON.stringify(S,null,1),'application/json');
 $('importJson').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const v=JSON.parse(await f.text());if(!Array.isArray(v.trades)&&!Array.isArray(v.ports))throw 0;if(await ask('Replace all current data with this backup?')){load(v);save();render();toast('Backup restored');refreshNavs(false)}}catch(err){toast('That file is not a valid backup')}e.target.value=''};
 $('wipe').onclick=async()=>{if(await ask('Delete all portfolios, trades, funds, diary and prices from this browser? Download a backup first if unsure.')){S.ports=[newPort('Main','main')];S.cur='main';S.prices={};S.sample=false;save();render();toast('All data deleted')}};

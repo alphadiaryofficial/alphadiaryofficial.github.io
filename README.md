@@ -4,7 +4,7 @@ A single-page web app (`index.html`) for journaling Indian stock trades. Open it
 
 ## Sections
 - **Dashboard** – total assets, exposure, P&L, active risk, XIRR, and comparison with Nifty 50, Nifty 500, Nifty Smallcap 250, Parag Parikh Flexi Cap and HDFC Flexi Cap. Compare using your deposits & withdrawals (like a fund) or your buys & sells. With several portfolios, a combined table.
-- **Positions** – cards or table with live prices, stop loss, target, risk as % of assets, current R and reward:risk.
+- **Positions** – cards or table with live prices, stop loss, target, risk as % of assets, current R and reward:risk. Import a broker holdings CSV (each row becomes an opening buy) or download your positions.
 - **Trades** – add/edit with NSE symbol autocomplete; charges are worked out automatically from your broker unless you type them.
 - **Funds** – deposits and withdrawals → cash, total assets, exposure.
 - **Charges** – per-trade brokerage, STT, exchange, SEBI, stamp duty, GST and DP charges for Zerodha, Dhan, Fyers, Groww, Angel One or custom rates; what your trades would cost at each broker; other charges (AMC, MTF interest…).
