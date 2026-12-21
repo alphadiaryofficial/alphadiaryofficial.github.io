@@ -427,12 +427,26 @@ dialog::backdrop{background:#1b1f3b66}
     <button class="btn" id="csvImport">Import</button>
   </div>
 
-  <h3>Backup</h3>
-  <p class="note">Everything is saved in this browser only. Download a backup now and then, or to move to another device.</p>
-  <div class="row">
+  <h3>Backup &amp; restore</h3>
+  <div class="card">
+    <p class="note" style="margin-top:0">Everything is saved in this browser only. Download a backup now and then, and to move to another phone or computer restore it there. A backup holds every portfolio with its trades, funds, charges, diary, imported daily figures, prices and settings.</p>
+    <p id="bkStatus" style="margin:6px 0 12px"></p>
+    <div class="row">
+      <button class="btn" id="exportJson">Download full backup</button>
+      <label class="btn alt" style="display:inline-flex;align-items:center;color:var(--ink);cursor:pointer">Restore from backup…<input type="file" id="importJson" accept=".json,application/json" hidden></label>
+      <button class="btn alt" id="bkUndo" hidden>Undo last restore</button>
+    </div>
+    <div id="bkPreview" hidden style="margin-top:16px;border-top:1px solid var(--line);padding-top:14px">
+      <h3 style="margin-top:0">Restore this backup?</h3>
+      <div id="bkInfo"></div>
+      <label class="row" style="color:var(--ink);gap:8px;margin-top:10px;flex-wrap:nowrap;align-items:flex-start"><input type="radio" name="bkMode" value="replace" checked style="width:auto;min-height:0;margin-top:4px"> <span><b>Replace everything</b> in this browser with the backup</span></label>
+      <label class="row" style="color:var(--ink);gap:8px;margin-top:6px;flex-wrap:nowrap;align-items:flex-start"><input type="radio" name="bkMode" value="add" style="width:auto;min-height:0;margin-top:4px"> <span><b>Add its portfolios</b> next to the ones you have now (marked "restored")</span></label>
+      <p class="note">Your current data is kept as a safety copy, so you can undo the restore afterwards.</p>
+      <div class="row"><button class="btn" id="bkGo">Restore</button><button class="btn alt" id="bkCancel">Cancel</button></div>
+    </div>
+  </div>
+  <div class="row" style="margin-top:12px">
     <button class="btn alt" id="exportCsv">Download trades CSV</button>
-    <button class="btn alt" id="exportJson">Download full backup</button>
-    <label class="btn alt" style="display:inline-flex;align-items:center;color:var(--ink)">Restore backup<input type="file" id="importJson" accept=".json" hidden></label>
     <button class="btn pink" id="wipe">Delete all data</button>
   </div>
 </section>
@@ -1052,7 +1066,41 @@ function drawTradeBars(cl){
   g+=`<line x1="${P0.l}" x2="${W-P0.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="#8a90ad"/>`;
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g;
 }
-function renderSettings(){
+// ---------- backup & restore ----------
+const BK_LAST='pj.lastBackup',BK_UNDO='pj.undo';let BK=null;
+const countAll=v=>{const ps=v.ports||[{trades:v.trades||[],funds:[],diary:[]}];return{ports:ps.length,trades:ps.reduce((a,p)=>a+(p.trades||[]).length,0),funds:ps.reduce((a,p)=>a+(p.funds||[]).length,0),diary:ps.reduce((a,p)=>a+(p.diary||[]).length,0),names:ps.map(p=>p.name||'Main')}};
+const plural=(n,one,many)=>`${n} ${n===1?one:many}`;
+const ago=iso=>{const d=Math.floor((Date.now()-new Date(iso))/864e5);return d<=0?'today':d===1?'yesterday':d+' days ago'};
+function backupDownload(){
+  const c=countAll(S),meta={app:'trade-journal',saved:new Date().toISOString(),...c};
+  download(`trade-journal-backup-${today()}.json`,JSON.stringify({...S,backup:meta},null,1),'application/json');
+  localStorage.setItem(BK_LAST,meta.saved);renderBackup();toast(`Backup downloaded: ${c.trades} trades in ${c.ports} portfolio${c.ports>1?'s':''}`)}
+async function backupPick(f){
+  let v;try{v=JSON.parse(await f.text())}catch(e){return toast('That file is not a backup from this app')}
+  if(!v||(!Array.isArray(v.ports)&&!Array.isArray(v.trades)))return toast('That file is not a backup from this app');
+  const c=countAll(v),when=v.backup?.saved;BK=v;
+  $('bkInfo').innerHTML=`<p style="margin:0"><b>${esc(f.name)}</b>${when?` · saved ${esc(fmtD(when.slice(0,10)))} (${ago(when)})`:''}</p>
+    <p class="note">${c.ports} portfolio${c.ports>1?'s':''} (${c.names.map(esc).join(', ')}) · ${plural(c.trades,'trade','trades')} · ${plural(c.funds,'deposit/withdrawal','deposits/withdrawals')} · ${plural(c.diary,'diary entry','diary entries')}${v.sample?' · <b>this is the sample data</b>':''}</p>
+    <p class="note">You have now: ${(x=>`${plural(x.ports,'portfolio','portfolios')} · ${plural(x.trades,'trade','trades')} · ${plural(x.funds,'deposit/withdrawal','deposits/withdrawals')} · ${plural(x.diary,'diary entry','diary entries')}`)(countAll(S))}${S.sample?' (sample data)':''}.</p>`;
+  $('bkPreview').hidden=false;$('bkPreview').scrollIntoView({block:'nearest'})}
+function keepUndo(why){try{localStorage.setItem(BK_UNDO,JSON.stringify({why,at:new Date().toISOString(),state:S}))}catch(e){toast('Not enough space for a safety copy: download a backup first')}}
+function backupRestore(){
+  if(!BK)return;const v=JSON.parse(JSON.stringify(BK)),mode=document.querySelector('[name=bkMode]:checked').value;delete v.backup;
+  keepUndo('restore');
+  if(mode==='replace'||S.sample){const cur=S.ports?.length;load(v);save();toast(`Backup restored: ${countAll(S).trades} trades`+(mode==='add'&&cur?' (your sample data was replaced)':''))}
+  else{const keep=S;load(v);const add=S.ports;S=keep;const names=new Set(S.ports.map(p=>p.name));
+    for(const p of add){let n=p.name+' (restored)',k=2;while(names.has(n))n=`${p.name} (restored ${k++})`;names.add(n);S.ports.push({...p,id:'p'+uid(),name:n})}
+    save();toast(`Added ${add.length} portfolio${add.length>1?'s':''} from the backup`)}
+  BK=null;$('bkPreview').hidden=true;DL=null;resetForm();render();refreshNavs(false)}
+function backupUndo(){
+  let u;try{u=JSON.parse(localStorage.getItem(BK_UNDO))}catch(e){}if(!u)return;
+  ask(`Go back to your data from before the ${u.why==='delete'?'delete':'restore'} (${ago(u.at)})?`).then(ok=>{if(!ok)return;load(u.state);save();localStorage.removeItem(BK_UNDO);DL=null;resetForm();render();toast('Previous data is back')})}
+function renderBackup(){
+  const last=localStorage.getItem(BK_LAST),c=countAll(S),real=!S.sample&&c.trades+c.funds+c.diary>0,old=!last||Date.now()-new Date(last)>30*864e5;
+  $('bkStatus').innerHTML=last?`Last backup downloaded ${esc(ago(last))} (${esc(fmtD(last.slice(0,10)))}).${real&&old?' <span class="down">It’s been a while: download a fresh one.</span>':''}`:real?'<span class="down">You haven’t downloaded a backup from this browser yet.</span>':'No backup downloaded yet.';
+  let u=null;try{u=JSON.parse(localStorage.getItem(BK_UNDO))}catch(e){}
+  $('bkUndo').hidden=!u;if(u)$('bkUndo').textContent=`Undo last ${u.why==='delete'?'delete':'restore'} (${ago(u.at)})`}
+function renderSettings(){renderBackup();
   $('pfTable').innerHTML=`<thead><tr><th>Name</th><th>Broker</th><th>Trades</th><th></th></tr></thead><tbody>`+S.ports.map(p=>`<tr><td><input data-pfname="${esc(p.id)}" value="${esc(p.name)}" style="min-height:38px;padding:6px 8px" aria-label="Portfolio name"></td><td>${esc(BROKERS[p.broker]?.name)}</td><td>${p.trades.length}</td><td>${S.ports.length>1?`<button class="btn alt sm" data-pfdel="${esc(p.id)}">Delete</button>`:''}</td></tr>`).join('')+'</tbody>';
   $('benchCfg').innerHTML=`<thead><tr><th>Show</th><th class="l">Benchmark</th><th class="l">Scheme code</th><th class="l">Fund used</th><th>Latest NAV</th><th></th></tr></thead><tbody>`+
    S.bench.map(b=>{const v=b.code&&loadNav(b.code),last=v?.d?.[v.d.length-1];return`<tr><td><input type="checkbox" data-on="${esc(b.id)}" ${b.on?'checked':''} style="width:auto;min-height:0" aria-label="Show ${esc(b.name)}"></td><td class="l">${esc(b.name)}</td><td class="l"><input data-code="${esc(b.id)}" value="${esc(b.code)}" inputmode="numeric" style="width:110px;min-height:36px;padding:6px" aria-label="Scheme code for ${esc(b.name)}"></td><td class="l"><small>${esc(v?.name||'not loaded')}</small></td><td>${last?inr(last[1],2)+'<br><small class="mute">'+esc(fmtD(last[0]))+'</small>':'—'}</td><td>${b.custom?`<button class="btn alt sm" data-rmb="${esc(b.id)}">Remove</button>`:''}</td></tr>`}).join('')+'</tbody>';
@@ -1413,9 +1461,8 @@ $('csvImport').onclick=()=>importCSV($('csvIn').value,$('csvReplace').checked);
 $('csvFile').onchange=async e=>{const f=e.target.files[0];if(f){$('csvIn').value=await f.text();e.target.value=''}};
 $('exportCsv').onclick=()=>exportTrades(true);$('tradesCsv').onclick=()=>exportTrades(false);$('closedCsv').onclick=exportClosed;$('posCsv').onclick=exportPositions;$('posImportOpen').onclick=()=>{const b=$('posImportBox');b.hidden=!b.hidden;if(!$('piDate').value)$('piDate').value=today();if(!b.hidden)b.scrollIntoView({block:'nearest'})};
 $('piImport').onclick=async()=>{const f=$('piFile').files[0];const txt=f?await f.text():$('piPaste').value;if(!txt.trim())return toast('Choose a CSV file or paste the rows');importPositions(txt)};$('fundCsvOut').onclick=exportFunds;$('ledgerCsv').onclick=exportLedger;$('statsCsv').onclick=exportStats;
-$('exportJson').onclick=()=>download('trade-journal-backup-'+today()+'.json',JSON.stringify(S,null,1),'application/json');
-$('importJson').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const v=JSON.parse(await f.text());if(!Array.isArray(v.trades)&&!Array.isArray(v.ports))throw 0;if(await ask('Replace all current data with this backup?')){load(v);save();render();toast('Backup restored');refreshNavs(false)}}catch(err){toast('That file is not a valid backup')}e.target.value=''};
-$('wipe').onclick=async()=>{if(await ask('Delete all portfolios, trades, funds, diary and prices from this browser? Download a backup first if unsure.')){S.ports=[newPort('Main','main')];S.cur='main';S.prices={};S.sample=false;save();render();toast('All data deleted')}};
+$('exportJson').onclick=backupDownload;$('importJson').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)backupPick(f)};$('bkGo').onclick=backupRestore;$('bkCancel').onclick=()=>{BK=null;$('bkPreview').hidden=true};$('bkUndo').onclick=backupUndo;
+$('wipe').onclick=async()=>{if(await ask('Delete all portfolios, trades, funds, diary and prices from this browser? A safety copy is kept so you can undo this from Backup & restore.')){keepUndo('delete');S.ports=[newPort('Main','main')];S.cur='main';S.prices={};S.sample=false;save();render();toast('All data deleted')}};
 new ResizeObserver(()=>{if(!C)return;if($('dash').classList.contains('on'))drawChart();if($('stats').classList.contains('on'))drawTradeBars(C.closed.filter(c=>c.cost>0));if($('daily').classList.contains('on'))drawDaily()}).observe(document.body);
 
 loadActions();load();resetForm();diaryReset();for(const id of['fd_date','xc_date'])$(id).value=today();
