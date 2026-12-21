@@ -6,7 +6,7 @@
 <title>Trade journal</title>
 <meta name="description" content="Personal stock trade journal: positions with stop loss and targets, broker-accurate charges, funds, diary, analytics, and portfolio XIRR against Nifty 50, Nifty 500, Nifty Smallcap 250, Parag Parikh Flexi Cap and HDFC Flexi Cap.">
 <meta name="theme-color" content="#4f46e5">
-<script>try{var p=localStorage.getItem('pj.theme')||'system',t=p==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):p;document.documentElement.dataset.theme=t;document.documentElement.dataset.accent=localStorage.getItem('pj.accent')||'aurora';if(t==='dark')document.querySelector('meta[name=theme-color]').content='#0c0f1d'}catch(e){}</script>
+<script>try{var p=localStorage.getItem('pj.theme')||'system',t=p==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):p;document.documentElement.dataset.theme=t;if(t==='dark')document.querySelector('meta[name=theme-color]').content='#121320'}catch(e){}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -241,18 +241,7 @@ html[data-theme=dark] svg.chart polyline[stroke="#059669"]{stroke:#10b981}
 html[data-theme=dark] .pill.al-sl{background:#4c0519;color:#fda4af}html[data-theme=dark] .pill.al-tgt{background:#064e3b;color:#6ee7b7}html[data-theme=dark] .pill.al-near{background:#451a03;color:#fcd34d}
 
 /* ---------- colour themes ---------- */
-:root,html[data-accent=aurora]{--a1:#0d9488;--a2:#2563eb;--a3:#7c3aed;--skyL:#1d4ed8;--skyD:#7aa2ff}
-html[data-accent=ocean]{--a1:#1e40af;--a2:#0284c7;--a3:#06b6d4;--skyL:#0369a1;--skyD:#38bdf8}
-html[data-accent=emerald]{--a1:#065f46;--a2:#059669;--a3:#14b8a6;--skyL:#047857;--skyD:#34d399}
-html[data-accent=sunset]{--a1:#f59e0b;--a2:#ea580c;--a3:#db2777;--skyL:#c2410c;--skyD:#fb923c}
-html[data-accent=royal]{--a1:#4f46e5;--a2:#7c3aed;--a3:#db2777;--skyL:#4f46e5;--skyD:#8b93fb}
-html[data-accent=graphite]{--a1:#0f172a;--a2:#334155;--a3:#64748b;--skyL:#334155;--skyD:#cbd5e1}
-html[data-accent=gold]{--a1:#92400e;--a2:#d97706;--a3:#eab308;--skyL:#b45309;--skyD:#fbbf24}
-html[data-accent=berry]{--a1:#6d28d9;--a2:#a21caf;--a3:#e11d48;--skyL:#7e22ce;--skyD:#d8b4fe}
-.swatches{display:flex;flex-wrap:wrap;gap:10px}
-.sw{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);border-radius:99px;padding:5px 14px 5px 5px;font:inherit;font-weight:600;font-size:14px;cursor:pointer;min-height:40px;transition:transform .2s var(--ease),box-shadow .2s,border-color .2s}
-.sw i{width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,var(--s1),var(--s2) 55%,var(--s3));box-shadow:inset 0 0 0 2px #ffffff55}
-.sw:hover{transform:translateY(-2px);box-shadow:var(--sh1)}.sw.on{border-color:var(--sky);box-shadow:0 0 0 2px var(--sky)}
+:root{--a1:#a78bfa;--a2:#7c6cf2;--a3:#f472b6;--skyL:#5b4bd5;--skyD:#b4a9ff}
 /* moving background light */
 body::before{inset:-8%}
 @media(prefers-reduced-motion:no-preference){body::before{animation:drift 26s ease-in-out infinite alternate}}
@@ -289,6 +278,47 @@ html[data-theme=dark] .hero .seg button.on{background:#fff;color:#1b1f3b}
 @media(prefers-reduced-motion:no-preference){.anim section.on .alloc svg g.slices{animation:spinIn 1s var(--ease) both}}
 @keyframes spinIn{from{opacity:0;transform:rotate(-120deg) scale(.8)}}
 .alloc svg g.slices{transform-origin:95px 95px}
+
+/* ---------- soft pastel look ---------- */
+:root{--bg:#f6f5fb;--bg3:#efedf8;--line:#e9e7f3;--sh1:0 1px 2px #1b1f3b08;--sh2:0 10px 26px #1b1f3b12;--glow:transparent;
+  --p1:#ece8fd;--p2:#e2f0fd;--p3:#e3f6ec;--p4:#ffeedf;--p5:#fde8f1;--p6:#fdf5d8;--pt:#3b2f9e}
+html[data-theme=dark]{--bg:#121320;--bg2:#1a1b2b;--bg3:#232438;--line:#2b2c42;
+  --p1:#28234a;--p2:#182c43;--p3:#173329;--p4:#3a2a1c;--p5:#3a1d2e;--p6:#35301b;--pt:#d9d2ff}
+body::before{animation:none!important;background:radial-gradient(800px 500px at 100% -10%,color-mix(in srgb,var(--p1) 80%,transparent),transparent 65%),radial-gradient(700px 500px at -10% 105%,color-mix(in srgb,var(--p4) 70%,transparent),transparent 65%)!important}
+#side{border-top:0;border-image:none;background:color-mix(in srgb,var(--bg2) 92%,transparent)!important}
+#side h1 .logo{box-shadow:none}
+nav button.on{background:var(--p1);color:var(--pt);box-shadow:none}
+h2{background:none!important;color:var(--ink);-webkit-text-fill-color:currentColor;font-weight:600;letter-spacing:-.8px}
+.btn{background:var(--sky);box-shadow:none}.btn:hover{filter:brightness(.94);box-shadow:none;transform:none}
+html[data-theme=dark] .btn{background:#7c6cf2}
+.btn.alt,html[data-theme=dark] .btn.alt{background:var(--p1);color:var(--pt)}.btn.alt:hover,html[data-theme=dark] .btn.alt:hover{background:var(--p1);filter:brightness(.96)}
+.btn.pink{background:#e0569a}
+.card{border:0;border-radius:20px;box-shadow:var(--sh1);background:var(--bg2)}
+html[data-theme=dark] .card{border:0}
+.kpis:not(.mini) .kpi,html[data-theme=dark] .kpis:not(.mini) .kpi{border:0;box-shadow:none;border-radius:20px;background:var(--pk)!important;padding:16px}
+.kpis:not(.mini) .kpi::before,.kpis:not(.mini) .kpi::after{display:none}
+.kpis:not(.mini) .kpi:hover{transform:translateY(-2px);box-shadow:var(--sh2)}
+.kpi:nth-child(6n+1){--pk:var(--p1)}.kpi:nth-child(6n+2){--pk:var(--p2)}.kpi:nth-child(6n+3){--pk:var(--p3)}.kpi:nth-child(6n+4){--pk:var(--p4)}.kpi:nth-child(6n+5){--pk:var(--p5)}.kpi:nth-child(6n){--pk:var(--p6)}
+.kpi span{font-weight:600}
+.pc,html[data-theme=dark] .pc{border:0;border-radius:20px;box-shadow:var(--sh1);background:var(--bg2)}
+.pc header{background:var(--pk);border:0;border-radius:14px;padding:10px 12px;margin:-4px -4px 10px}
+.pc:nth-child(5n+1){--pk:var(--p1)}.pc:nth-child(5n+2){--pk:var(--p2)}.pc:nth-child(5n+3){--pk:var(--p3)}.pc:nth-child(5n+4){--pk:var(--p4)}.pc:nth-child(5n){--pk:var(--p5)}
+.mk,html[data-theme=dark] .mk{border:0;background:var(--bg2);border-radius:16px}.mk.me,html[data-theme=dark] .mk.me{background:var(--p5)}
+.bar .f::after{display:none}
+.banner{background:var(--p4);color:var(--ink)}.banner .btn{background:var(--sky);color:#fff}html[data-theme=dark] .banner .btn{background:#7c6cf2;color:#fff}
+.paywall,html[data-theme=dark] .paywall{animation:none;border:0;background:var(--p1);box-shadow:none}
+.accChip.pro{background:var(--p1);color:var(--pt);box-shadow:none}
+.seg{background:var(--bg3)}
+/* top value card in pastel */
+.hero,html[data-theme=dark] .hero{color:var(--ink);background:linear-gradient(135deg,var(--p1),var(--p2) 55%,var(--p3));box-shadow:none;border-radius:24px}
+.hero::before,.hero::after{display:none}
+.hero .hk{opacity:1;color:var(--mute)}.hero .hk::before{background:var(--sky);animation:none}
+.hero .hv{text-shadow:none}
+.hchip{background:color-mix(in srgb,var(--bg2) 75%,transparent);border:0;backdrop-filter:none;-webkit-backdrop-filter:none;color:var(--ink)}
+.hchip.u{color:var(--up)}.hchip.d{color:var(--down)}
+.hero .seg{background:color-mix(in srgb,var(--bg2) 60%,transparent)}.hero .seg button{color:var(--mute)}.hero .seg button.on,html[data-theme=dark] .hero .seg button.on{background:var(--bg2);color:var(--ink);box-shadow:0 1px 3px #0001}
+.hend{background:var(--sky);box-shadow:0 0 0 4px color-mix(in srgb,var(--sky) 25%,transparent);animation:none!important}
+.alloc circle.sl{stroke-width:22}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -579,8 +609,7 @@ html[data-theme=dark] .hero .seg button.on{background:#fff;color:#1b1f3b}
 <section id="set">
   <h2>Settings</h2>
   <div class="card" style="margin-bottom:20px"><div class="row" style="justify-content:space-between"><div><h3 style="margin:0">Appearance</h3><p class="note" style="margin:2px 0 0">"System" follows your phone or computer's setting.</p></div>
-    <div class="seg" id="themeSeg" role="group" aria-label="Theme"><button data-th="system">System</button><button data-th="light">Light</button><button data-th="dark">Dark</button></div></div>
-    <h3 style="margin:18px 0 4px;font-size:16px">Colour theme</h3><div class="swatches" id="accSw" role="group" aria-label="Colour theme"></div></div>
+    <div class="seg" id="themeSeg" role="group" aria-label="Theme"><button data-th="system">System</button><button data-th="light">Light</button><button data-th="dark">Dark</button></div></div></div>
   <div class="card" id="accCard" hidden style="margin-bottom:20px">
     <div id="accOut">
       <h3 style="margin-top:0">Sign in</h3>
@@ -1909,7 +1938,7 @@ const SUN='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r
 const themePref=()=>{try{return localStorage.getItem(THEME_LS)||'system'}catch(e){return'system'}};
 function applyTheme(anim){const p=themePref(),t=p==='system'?(mqDark.matches?'dark':'light'):p,h=document.documentElement;
   if(anim&&!RM.matches){h.classList.add('theming');clearTimeout(applyTheme.t);applyTheme.t=setTimeout(()=>h.classList.remove('theming'),450)}
-  h.dataset.theme=t;document.querySelector('meta[name=theme-color]').content=t==='dark'?'#0c0f1d':(getComputedStyle(h).getPropertyValue('--skyL').trim()||'#1d4ed8');
+  h.dataset.theme=t;document.querySelector('meta[name=theme-color]').content=t==='dark'?'#121320':'#f6f5fb';
   const b=$('themeBtn'),lbl=t==='dark'?'Switch to light mode':'Switch to dark mode';b.innerHTML=t==='dark'?SUN:MOON;b.title=lbl;b.setAttribute('aria-label',lbl);
   document.querySelectorAll('#themeSeg button').forEach(x=>x.classList.toggle('on',x.dataset.th===p))}
 function setTheme(p){try{localStorage.setItem(THEME_LS,p)}catch(e){}applyTheme(true)}
@@ -1931,8 +1960,8 @@ function renderHero(){const el=$('hero');if(!C.tr.length&&!C.hasFunds){el.hidden
       dP=(R[R.length-1].total??0)-(R[0].total??0),ey=Y(vs[vs.length-1])/H*100;
     spark=`<div class="hspark"><div class="row"><small>${chip(dP,`${cmp(Math.abs(dP))} P&amp;L`)} since ${esc(toDate(R[0].d).toLocaleString('en-IN',{day:'numeric',month:'short',year:'numeric'}))}</small>
       <div class="seg" id="heroSeg">${Object.keys(HR).map(k=>`<button data-hr="${k}" class="${k===rg?'on':''}">${k==='all'?'All':k.toUpperCase()}</button>`).join('')}</div></div>
-      <div style="position:relative"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Portfolio value over time"><defs><linearGradient id="gHero" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".42"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
-      <path class="fade" d="M${pts}L${W},${H}L0,${H}Z" fill="url(#gHero)"/><path class="ln" pathLength="1" d="M${pts}" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>
+      <div style="position:relative"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Portfolio value over time"><defs><linearGradient id="gHero" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--sky)" stop-opacity=".28"/><stop offset="1" style="stop-color:var(--sky)" stop-opacity="0"/></linearGradient></defs>
+      <path class="fade" d="M${pts}L${W},${H}L0,${H}Z" fill="url(#gHero)"/><path class="ln" pathLength="1" d="M${pts}" fill="none" style="stroke:var(--sky)" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>
       <i class="hend" style="top:${ey}%"></i></div></div>`}
   el.innerHTML=`<div><span class="hk">${C.hasFunds?'Total assets':'Portfolio value'} · ${esc(P().name)}</span><b class="hv">${inr(V)}</b>
     <div class="hchips">${C.dayChg!=null?chip(C.dayChg,`${cmp(Math.abs(C.dayChg))} (${pct(C.dayPct,2)}) today`):''}${chip(g,`${cmp(Math.abs(g))} total gain`)}${C.px!=null?`<span class="hchip">XIRR ${pct(C.px)}</span>`:''}</div></div>${spark}`}
@@ -1940,22 +1969,12 @@ $('hero').addEventListener('click',e=>{const b=e.target.closest('[data-hr]');if(
 // ---------- allocation donut ----------
 function renderAlloc(H){const card=$('allocCard');if(!H.length){card.hidden=true;return}card.hidden=false;
   const by=[...H].sort((a,b)=>b.val-a.val),top=by.slice(0,7),rest=by.slice(7).reduce((a,h)=>a+h.val,0),cash=C.hasFunds&&C.cash>0?C.cash:0;
-  const items=top.map((h,i)=>({n:h.sym,v:h.val,c:COLORS[i%COLORS.length]}));if(rest>0)items.push({n:`${by.length-7} others`,v:rest,c:'#a3a8c3'});if(cash)items.push({n:'Cash',v:cash,c:'color-mix(in srgb,var(--mute) 55%,transparent)'});
+  const PAL=['#8b7cf6','#5fb6e8','#4cc79a','#f5a25d','#ef7eb0','#e3bf3c','#6fd0d0'],items=top.map((h,i)=>({n:h.sym,v:h.val,c:PAL[i%PAL.length]}));if(rest>0)items.push({n:`${by.length-7} others`,v:rest,c:'#a3a8c3'});if(cash)items.push({n:'Cash',v:cash,c:'color-mix(in srgb,var(--mute) 55%,transparent)'});
   const T=items.reduce((a,x)=>a+x.v,0)||1,r=70,gap=items.length>1?.6:0;let at=0;
   const sl=items.map(x=>{const p=x.v/T*100,s=`<circle class="sl" cx="95" cy="95" r="${r}" pathLength="100" style="stroke:${x.c}" stroke-dasharray="${Math.max(.01,p-gap)} ${100-Math.max(.01,p-gap)}" stroke-dashoffset="${-at}" transform="rotate(-90 95 95)"><title>${esc(x.n)}: ${(p).toFixed(1)}% · ${cmp(x.v)}</title></circle>`;at+=p;return s}).join('');
   $('alloc').innerHTML=`<svg viewBox="0 0 190 190" role="img" aria-label="Allocation by position"><circle cx="95" cy="95" r="${r}" fill="none" stroke="var(--bg3)" stroke-width="24"/><g class="slices">${sl}</g>
     <text class="ctr" x="95" y="92" text-anchor="middle"><tspan style="font-size:28px;font-weight:700;fill:var(--ink)">${H.length}</tspan><tspan x="95" dy="20" style="font-size:12px;fill:var(--mute)">${H.length===1?'position':'positions'}</tspan></text></svg>
     <div class="alist2">${items.map(x=>`<div><i style="background:${x.c}"></i><span>${esc(x.n)}</span><em>${cmp(x.v)}</em><b>${(x.v/T*100).toFixed(1)}%</b></div>`).join('')}</div>`}
-// ---------- colour theme (saved per device) ----------
-const ACC_LS='pj.accent',ACCENTS={aurora:['Aurora','#0d9488','#2563eb','#7c3aed'],ocean:['Ocean','#1e40af','#0284c7','#06b6d4'],emerald:['Emerald','#065f46','#059669','#14b8a6'],sunset:['Sunset','#f59e0b','#ea580c','#db2777'],royal:['Royal','#4f46e5','#7c3aed','#db2777'],graphite:['Graphite','#0f172a','#334155','#64748b'],gold:['Gold','#92400e','#d97706','#eab308'],berry:['Berry','#6d28d9','#a21caf','#e11d48']};
-const accPref=()=>{try{const a=localStorage.getItem(ACC_LS);return ACCENTS[a]?a:'aurora'}catch(e){return'aurora'}};
-function applyAccent(anim){const a=accPref(),h=document.documentElement;
-  if(anim&&!RM.matches){h.classList.add('theming');clearTimeout(applyTheme.t);applyTheme.t=setTimeout(()=>h.classList.remove('theming'),450)}
-  h.dataset.accent=a;if(h.dataset.theme!=='dark')document.querySelector('meta[name=theme-color]').content=getComputedStyle(h).getPropertyValue('--skyL').trim();
-  $('accSw').innerHTML=Object.entries(ACCENTS).map(([k,[n,a1,a2,a3]])=>`<button class="sw ${k===a?'on':''}" data-acc="${k}" aria-pressed="${k===a}" style="--s1:${a1};--s2:${a2};--s3:${a3}"><i></i>${n}</button>`).join('')}
-$('accSw').onclick=e=>{const b=e.target.closest('[data-acc]');if(!b)return;try{localStorage.setItem(ACC_LS,b.dataset.acc)}catch(e){}applyAccent(true)};
-addEventListener('storage',e=>{if(e.key===ACC_LS)applyAccent(true)});
-applyAccent(false);
 
 
 // ---------- stop loss and target alerts ----------
