@@ -1,0 +1,7 @@
+project_id = "trade-journal"
+
+# Supabase CLI settings for the trade journal's functions.
+# Razorpay calls the webhook without a Supabase login, so it must not require one;
+# the webhook checks Razorpay's signature instead.
+[functions.razorpay-webhook]
+verify_jwt = false

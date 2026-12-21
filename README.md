@@ -20,3 +20,11 @@ A single-page web app (`index.html`) for journaling Indian stock trades. Open it
 - Splits and bonuses: `history/actions.csv`, from NSE's daily corporate-action files plus a check of price falls for anything those files miss (`tools/update-actions.py`).
 - NSE symbol list: `nse-symbols.js`, rebuilt by `tools/update-nse-symbols.py`.
 - Broker rates: each broker's pricing page, checked 21 Dec 2026 (see the `BROKERS` table in `index.html`).
+
+## Selling it: accounts, cloud sync and Pro plans
+
+The app can run as a paid product: users sign in with an emailed code, their
+journal syncs across devices, new accounts get a free trial, and Pro plans are
+paid through Razorpay. It stays a free personal tool until you fill in
+`config.js`. Setup steps, costs and things to check before charging money are in
+[docs/SELLING-SETUP.md](docs/SELLING-SETUP.md).
