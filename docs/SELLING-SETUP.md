@@ -38,6 +38,9 @@ about 2% of each payment and has no monthly fee.
    It creates the `profiles`, `journals` and `payments` tables with row-level
    security, so each user can only read their own rows. All writes go through
    checked functions. It is safe to run again.
+
+   Then run `supabase/migrations/20261222000000_end_to_end_encryption.sql` the
+   same way. It turns on end-to-end encryption (see below).
    - To change the trial length, edit `interval '14 days'` in `handle_new_user`
      and `trialDays` in `config.js`.
 3. **Authentication → URL Configuration**:
@@ -162,7 +165,32 @@ back.
 | Tables, security rules, trial, save/credit functions | `supabase/migrations/…sql` |
 | Order, verify and webhook handlers | `supabase/functions/` |
 
-Sync details: the whole journal is saved as one JSON document per user, with a
+### End-to-end encryption
+
+Every synced journal is encrypted in the user's browser before upload, so
+**you, as the owner, can't read users' journals**, and neither can Supabase or
+anyone who gets into the database.
+
+- **How it works.** The first time a user syncs, they choose a passphrase and
+  get a recovery key. The journal is encrypted with a random AES-256 key. The
+  database stores that key only locked with the passphrase (PBKDF2-SHA256,
+  600,000 rounds) and with the recovery key (table `vaults`).
+- **The server refuses plain text.** `save_journal` rejects any journal that
+  isn't encrypted with the user's current key.
+- **What a user does on each device.** On a new device they type the
+  passphrase once; signed-in devices remember the key until sign-out. They can
+  change the passphrase or make a new recovery key from Settings, without
+  re-uploading anything.
+- **What is not encrypted.** The user's email, plan and payments are plain, as
+  they are needed for sign-in and billing.
+- **You can't recover a lost journal.** If a user loses both their passphrase and
+  their recovery key, the cloud copy is gone. They can "start over" from any
+  device that still has the journal. Tell users this in your FAQ. The app
+  already warns them when they set it up.
+
+### Sync details
+
+The whole journal is saved as one JSON document per user, with a
 version number. A save only succeeds if it is based on the latest version, so
 one device can't silently overwrite another's changes. When versions clash, the
 app asks the user what to keep. Changes save 3 seconds after the last edit, and

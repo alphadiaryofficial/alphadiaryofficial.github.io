@@ -16,7 +16,7 @@ table{border-collapse:collapse;width:100%;font-size:15px}td,th{border-bottom:1px
 </head>
 <body><main>
 <h1>Privacy policy</h1>
-<p class="sub"><span class="app">Trade journal</span> · last updated 21 December 2026</p>
+<p class="sub"><span class="app">Trade journal</span> · last updated 22 December 2026</p>
 
 <p><span class="app">Trade journal</span> is a tool for recording your own stock trades, funds and notes. This page explains what data it handles, where that data is kept, and your choices. It applies to the website and to the Android app, which opens the same website.</p>
 
@@ -27,10 +27,15 @@ table{border-collapse:collapse;width:100%;font-size:15px}td,th{border-bottom:1px
 <table>
 <tr><th>Data</th><th>Why</th><th>Where it is kept</th></tr>
 <tr><td>Your email address</td><td>To sign you in with a one-time code, and to send sign-in emails</td><td>Supabase (servers in Mumbai, India)</td></tr>
-<tr><td>Your journal (trades, funds, diary, settings)</td><td>To sync it between your devices</td><td>Supabase, Mumbai, readable only by your account</td></tr>
+<tr><td>Your journal (trades, funds, diary, settings)</td><td>To sync it between your devices</td><td>Supabase, Mumbai, <b>end-to-end encrypted</b>: only your devices can read it</td></tr>
+<tr><td>Your encryption key, locked with your passphrase and with your recovery key</td><td>So your other devices can unlock your journal</td><td>Supabase, Mumbai. Without your passphrase or recovery key it is useless.</td></tr>
 <tr><td>Your plan and payment records (amount, date, Razorpay order and payment IDs)</td><td>To give you the plan you paid for and keep accounting records</td><td>Supabase, Mumbai</td></tr>
 </table>
 <p>Card, UPI and bank details are entered on Razorpay's payment page and handled by Razorpay. We never see or store them. See <a href="https://razorpay.com/privacy/">Razorpay's privacy policy</a>.</p>
+
+<h2>End-to-end encryption</h2>
+<p>Before your journal is uploaded, your device encrypts it with AES-256 using a key only you hold. That key is stored online only after being locked with your passphrase (PBKDF2-SHA256, 600,000 rounds) or your recovery key, and neither of those ever leaves your device. This means we, our hosting provider and anyone who got into the database <b>cannot read your journal</b>. It also means we <b>cannot recover it</b>: if you lose both your passphrase and your recovery key, the cloud copy can't be opened, and you can only start over from a device that still has your journal.</p>
+<p>Your email address, plan and payment records are not encrypted this way, because they are needed to sign you in and give you the plan you paid for. Files you export or back up to your own Google Drive are not encrypted by the app.</p>
 
 <h2>Services the app contacts</h2>
 <ul>
@@ -41,17 +46,17 @@ table{border-collapse:collapse;width:100%;font-size:15px}td,th{border-bottom:1px
 </ul>
 
 <h2>What we do not do</h2>
-<p>No advertising, no analytics or tracking, no selling or sharing of your data. We do not read your journal except when you ask us for help and give permission.</p>
+<p>No advertising, no analytics or tracking, no selling or sharing of your data. Your synced journal is end-to-end encrypted, so we could not read it even if we wanted to.</p>
 
 <h2>Deleting your data</h2>
 <ul>
 <li>On a device: Settings → Delete all data, or sign out and choose to remove the journal from the device.</li>
-<li>In the cloud: Settings → Account → Delete cloud copy removes your journal from our servers at once.</li>
+<li>In the cloud: Settings → Account → Delete cloud copy removes your encrypted journal and its locked key from our servers at once.</li>
 <li>To delete your whole account (email, plan and payment records), email us. We delete it within 30 days, except payment records that the law requires us to keep for accounting.</li>
 </ul>
 
 <h2>Security</h2>
-<p>Data travels over HTTPS. In the database, each account can only read its own rows. Sign-in uses one-time codes, so there is no password to leak.</p>
+<p>Data travels over HTTPS, your journal is end-to-end encrypted, and in the database each account can only read its own rows. Sign-in uses one-time codes, so there is no password to leak. The server refuses to store a journal that is not encrypted.</p>
 
 <h2>Not investment advice</h2>
 <p>The app only records and calculates from the data you enter. It does not give buy or sell recommendations.</p>

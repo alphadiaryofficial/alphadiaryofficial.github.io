@@ -102,7 +102,8 @@ the second repository. Point the domain at the Pages site, put
    - **Data safety**:
      - Collected: *email address* (account management) and *other financial
        info: user's trade records* (app functionality). Both are encrypted in
-       transit, and users can ask for deletion.
+       transit, the journal is also end-to-end encrypted, and users can ask
+       for deletion.
      - Not shared with third parties. No location, contacts, device IDs or
        analytics.
      - Purchase history: collected only if payments are on.

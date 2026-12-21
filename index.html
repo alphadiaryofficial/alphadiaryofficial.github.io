@@ -82,7 +82,8 @@ svg.chart{width:100%;height:300px;display:block}
 .locked>*:not(h2):not(.sub):not(.paywall){display:none!important}
 .paywall{border:2px solid transparent;background:linear-gradient(#fff,#fff) padding-box,linear-gradient(90deg,#4f46e5,#06b6d4,#e11d74) border-box;border-radius:14px;padding:20px;margin:8px 0 20px}.paywall h3{margin-top:0}
 .plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}.plan{border:1px solid var(--line);border-radius:12px;padding:16px;background:#fff}.plan b.pr{font-size:28px;display:block;margin:4px 0}.plan .tag{display:inline-block;background:#dcfce7;color:#166534;border-radius:99px;padding:2px 8px;font-size:12px;font-weight:700}
-#choiceDlg{max-width:420px;border:0;border-radius:14px;padding:20px}
+#choiceDlg,#vaultDlg{max-width:440px;border:0;border-radius:14px;padding:20px}#vaultDlg input:not([type=checkbox]){width:100%;margin-top:4px}#vaultDlg label{display:block;margin:10px 0}#vaultDlg input[type=checkbox]{width:20px;height:20px;padding:0;margin:0;flex:none;min-height:0}
+.reckey{font:600 17px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.5px;background:var(--bg3);padding:12px;border-radius:10px;text-align:center;user-select:all;word-break:break-word}
 .legend.rp label{display:inline-flex;align-items:center;gap:6px;cursor:pointer;color:var(--ink)}.legend.rp input{width:auto;min-height:0;margin:0}.legend.rp .off{opacity:.45}
 .ltp{width:110px;min-height:36px;padding:6px;text-align:end}
 details{margin-top:16px}summary{cursor:pointer;color:var(--sky);font-weight:600;min-height:32px}
@@ -414,6 +415,7 @@ dialog::backdrop{background:#1b1f3b66}
       <p id="accWho" style="margin:8px 0"></p>
       <p id="accSync" class="note" style="margin:4px 0 12px"></p>
       <div class="row"><button class="btn alt sm" id="accSyncNow">Sync now</button><button class="btn alt sm" id="accDelCloud">Delete cloud copy</button></div>
+      <div class="row" id="accE2E" hidden style="margin-top:8px"><button class="btn alt sm" id="accPass">Change passphrase</button><button class="btn alt sm" id="accRec">New recovery key</button></div>
     </div>
     <div id="accPlans" style="margin-top:16px"></div>
     <div id="accPays"></div>
@@ -504,6 +506,7 @@ dialog::backdrop{background:#1b1f3b66}
 </section>
 </main>
 
+<dialog id="vaultDlg"><h3 id="vTitle" style="margin-top:0"></h3><div id="vBody"></div><p id="vErr" class="down" hidden style="margin:8px 0 0"></p><div class="row" id="vBtns" style="margin-top:14px"></div></dialog>
 <dialog id="choiceDlg"><p id="choiceMsg" style="white-space:pre-line"></p><div id="choiceBtns" style="display:grid;gap:8px"></div></dialog>
 <dialog id="dlg"><p id="dlgMsg"></p><div class="row"><button class="btn pink" id="dlgOk">Yes</button><button class="btn alt" id="dlgNo">Cancel</button></div></dialog>
 <div id="toast" role="status"></div>
@@ -1224,10 +1227,100 @@ async function cloudInit(){if(!CLOUD)return;$('accCard').hidden=false;$('accChip
   addEventListener('focus',cloudPull);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')cloudPull();else if(syncMeta().dirty)cloudPush()})}
 async function loadProfile(){const{data,error}=await sb.from('profiles').select('*').eq('id',ACC.user.id);if(!error)ACC.profile=data?.[0]||ACC.profile;
   const p=await sb.from('payments').select('*').eq('status','paid').order('paid_at',{ascending:false}).limit(20);ACC.pays=p.data||[]}
-async function onSignedIn(u){ACC.user=u;ACC.err='';$('accCode').value='';await loadProfile();render();await cloudReconcile();renderAccount()}
+// ---------- end-to-end encryption of the cloud copy ----------
+// The journal is encrypted on the device (AES-256-GCM) before upload. Its random data key is stored in
+// the cloud only locked with the user's passphrase (PBKDF2-SHA256) or their recovery key, neither of
+// which ever leaves the device. So the server, the app's owner and Supabase can't read any journal.
+const VAULT_LS='pj.vault',PB_ITER=600000,RK_ITER=1000,B32='ABCDEFGHJKMNPQRSTVWXYZ0123456789';let VK=null;
+const TE=new TextEncoder(),TD=new TextDecoder(),rand=n=>crypto.getRandomValues(new Uint8Array(n));
+const b64e=buf=>{const a=new Uint8Array(buf);let s='';for(let i=0;i<a.length;i+=32768)s+=String.fromCharCode.apply(null,a.subarray(i,i+32768));return btoa(s)};
+const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const aad=kid=>TE.encode(ACC.user.id+'|'+kid);// ties every locked item to this account and key
+async function kekFrom(secret,salt,iter){const base=await crypto.subtle.importKey('raw',TE.encode(secret.normalize('NFKC')),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function sealB(key,bytes,ad){const iv=rand(12);return b64e(iv)+'.'+b64e(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:ad},key,bytes))}
+async function openB(key,str,ad){const[iv,ct]=str.split('.');return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(iv),additionalData:ad},key,b64d(ct)))}
+const recGen=()=>{const b=rand(20);let bits='',out='';for(const x of b)bits+=x.toString(2).padStart(8,'0');for(let i=0;i<160;i+=5)out+=B32[parseInt(bits.slice(i,i+5),2)];return out.match(/.{4}/g).join('-')};
+const recNorm=s=>s.toUpperCase().replace(/O/g,'0').replace(/[IL]/g,'1').replace(/U/g,'V').replace(/[^A-Z0-9]/g,'');
+const vaultOk=()=>!!(VK&&ACC.user&&VK.uid===ACC.user.id);
+function vaultLocal(){try{const v=JSON.parse(localStorage.getItem(VAULT_LS));return v&&ACC.user&&v.uid===ACC.user.id?v:null}catch(e){return null}}
+async function vaultUse(kid,raw){VK={uid:ACC.user.id,kid,key:await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt'])};localStorage.setItem(VAULT_LS,JSON.stringify({uid:ACC.user.id,kid,k:b64e(raw)}))}
+function vaultForget(){VK=null;localStorage.removeItem(VAULT_LS)}
+async function vaultRow(){const{data,error}=await sb.from('vaults').select('*').eq('user_id',ACC.user.id);if(error)throw error;return data?.[0]||null}
+const CSOK=typeof CompressionStream==='function';
+const gz=async(b,on)=>new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(on?new CompressionStream('gzip'):new DecompressionStream('gzip'))).arrayBuffer());
+async function sealJournal(obj){let b=TE.encode(JSON.stringify(obj));if(CSOK)b=await gz(b,true);return{e2e:1,kid:VK.kid,z:CSOK?1:0,d:await sealB(VK.key,b,aad(VK.kid))}}
+async function openJournal(env){if(typeof env?.d!=='string')return env;// a copy saved before encryption
+  if(!vaultOk()||env.kid!==VK.kid)throw new Error('locked');let b=await openB(VK.key,env.d,aad(env.kid));if(env.z)b=await gz(b,false);return JSON.parse(TD.decode(b))}
+// A small dialog whose buttons resolve it; onBtn returns undefined to keep it open
+function vDlg(title,body,btns,onBtn,err){return new Promise(res=>{const d=$('vaultDlg');$('vTitle').textContent=title;$('vBody').innerHTML=body;vErr(err||'');
+  $('vBtns').innerHTML=btns.map((b,i)=>`<button class="btn ${b.alt?'alt':''}" data-v="${i}">${esc(b.label)}</button>`).join('');
+  const done=v=>{d.close();res(v)};
+  d.oncancel=e=>{e.preventDefault();const v=onBtn(-1);if(v!==undefined)done(v)};
+  d.onclick=async e=>{const b=e.target.closest('[data-v],[data-act]');if(!b)return;e.preventDefault();const v=await onBtn(b.dataset.v!==undefined?+b.dataset.v:b.dataset.act);if(v!==undefined)done(v)};
+  d.onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'&&e.target.type!=='checkbox'){e.preventDefault();d.querySelector('[data-v="0"]').click()}};
+  if(!d.open)d.showModal();setTimeout(()=>d.querySelector('input:not([type=checkbox])')?.focus(),30)})}
+function vErr(t){$('vErr').textContent=t;$('vErr').hidden=!t}
+function askNewPass(kind){
+  const intro={first:"Your journal is encrypted on this device before it is uploaded, so only you can read it: not us, not the server. Choose a passphrase. You'll type it once on each new phone or computer.",
+    reset:"Choose a new passphrase. This device's journal becomes your new cloud copy, and your other devices will ask for the new passphrase.",
+    change:'Your journal stays as it is: only the passphrase that unlocks it changes. Your signed-in devices keep working.'}[kind];
+  return vDlg(kind==='change'?'Change passphrase':'Protect your journal',`<p class="note" style="margin-top:0">${intro}</p>
+    <label>${kind==='change'?'New passphrase':'Passphrase'}<input id="vP1" type="password" autocomplete="new-password"></label><label>Type it again<input id="vP2" type="password" autocomplete="new-password"></label>
+    <p class="note">At least 8 characters. Three or four unrelated words are easy to remember and hard to guess. <b>Nobody can reset it for you</b>, so you'll also get a recovery key.</p>`,
+    [{label:kind==='change'?'Change passphrase':'Turn on encryption'},{label:kind==='first'?'Not now':'Cancel',alt:1}],i=>{
+      if(i!==0)return typeof i==='number'?null:undefined;const a=$('vP1').value,b=$('vP2').value;
+      if(a.length<8){vErr('Use at least 8 characters');return}if(a!==b){vErr('The two passphrases are different');return}return a})}
+function askUnlock(err,rec){
+  return vDlg('Unlock your journal',rec?`<p class="note" style="margin-top:0">Enter the recovery key you saved when you turned on encryption.</p><input id="vRec" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX">
+      <p class="note"><a href="#" data-act="pass">Use my passphrase instead</a> · <a href="#" data-act="reset">I lost both: start over</a></p>`
+    :`<p class="note" style="margin-top:0">Your cloud copy is end-to-end encrypted. Enter your passphrase to open it on this device.</p><input id="vPass" type="password" autocomplete="current-password">
+      <p class="note"><a href="#" data-act="rec">Forgot it? Use your recovery key</a></p>`,
+    [{label:'Unlock'},{label:'Not now',alt:1}],i=>{
+      if(i==='rec'||i==='pass')return{sw:i};if(i==='reset')return{reset:1};if(i!==0)return null;
+      if(rec){const v=$('vRec').value;if(recNorm(v).length!==32){vErr('A recovery key has 32 letters and numbers');return}return{rec:v}}
+      const p=$('vPass').value;if(!p)return;return{pass:p}},err).then(r=>r?.sw?askUnlock('',r.sw==='rec'):r)}
+function showRecovery(rk){const name=CFG.appName||'Trade journal';
+  return vDlg('Save your recovery key',`<p class="note" style="margin-top:0">If you ever forget your passphrase, this key is the only other way to open your cloud copy. Keep it somewhere safe and private: a password manager, on paper, or a photo. It won't be shown again.</p>
+    <div class="reckey" id="vKey">${rk}</div><div class="row" style="margin-top:10px"><button class="btn alt sm" data-act="copy">Copy</button><button class="btn alt sm" data-act="dl">Download as a file</button></div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:14px"><input type="checkbox" id="vSaved"> I have saved my recovery key</label>`,[{label:'Done'}],i=>{
+      if(i==='copy'){(navigator.clipboard?navigator.clipboard.writeText(rk):Promise.reject()).then(()=>toast('Recovery key copied'),()=>toast('Select the key and copy it'));return}
+      if(i==='dl'){download(name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-recovery-key.txt',`${name}: recovery key\nAccount: ${ACC.user.email}\n\n${rk}\n\nKeep this private. It unlocks your encrypted journal if you forget your passphrase.\n`,'text/plain');return}
+      if(i!==0)return;if(!$('vSaved').checked){vErr('Tick the box once you have saved the key');return}return true})}
+// Make sure this device holds the journal key: unlock it, or set encryption up the first time
+async function vaultEnsure(){
+  let row;try{row=await vaultRow()}catch(e){ACC.err=e.message;return false}
+  ACC.vault=row;
+  if(row){const l=vaultLocal();if(l&&l.kid===row.kid){if(!vaultOk()||VK.kid!==row.kid)await vaultUse(row.kid,b64d(l.k));return true}
+    VK=null;return vaultUnlock(row)}
+  vaultForget();if(!isPro())return false;
+  return vaultCreate(null,'first')}
+async function vaultCreate(expectKid,kind){
+  const pass=await askNewPass(kind);if(!pass)return false;toast('Setting up encryption…');
+  const raw=rand(32),kid=b64e(rand(9)).replace(/[+/=]/g,'x'),salt=rand(16),rsalt=rand(16),rk=recGen();
+  const wrapped=await sealB(await kekFrom(pass,salt,PB_ITER),raw,aad(kid)),rwrapped=await sealB(await kekFrom(recNorm(rk),rsalt,RK_ITER),raw,aad(kid));
+  const{error}=await sb.rpc('save_vault',{p_kid:kid,p_expect_kid:expectKid,p_salt:b64e(salt),p_iter:PB_ITER,p_wrapped:wrapped,p_rsalt:b64e(rsalt),p_riter:RK_ITER,p_rwrapped:rwrapped});
+  if(error){if(/conflict/.test(error.message)){toast('Encryption was just set up on your other device: unlock with that passphrase');return vaultEnsure()}ACC.err=error.message;return false}
+  await vaultUse(kid,raw);ACC.vault={kid};setSyncMeta({uid:ACC.user.id,version:0,dirty:true});ACC.remoteAt=null;
+  await showRecovery(rk);toast('🔒 Encryption is on');return true}
+async function vaultUnlock(row){let err='',recMode=false;
+  for(;;){const r=await askUnlock(err,recMode);if(!r)return false;recMode=!!r.rec;
+    if(r.reset){if(!await ask("Start over with a new passphrase? Your current cloud copy will be deleted, because nobody can open it without the passphrase or recovery key. This device's journal then becomes your new cloud copy."))continue;return vaultCreate(row.kid,'reset')}
+    toast('Unlocking…');
+    try{const raw=r.rec?await openB(await kekFrom(recNorm(r.rec),b64d(row.rsalt),row.riter),row.rwrapped,aad(row.kid)):await openB(await kekFrom(r.pass,b64d(row.salt),row.iter),row.wrapped,aad(row.kid));
+      await vaultUse(row.kid,raw);toast('🔒 Unlocked');if(r.rec)toast('Unlocked with your recovery key. You can set a new passphrase in Settings.');return true}
+    catch(e){err=r.rec?'That recovery key is not right.':'Wrong passphrase. Try again, or use your recovery key.'}}}
+async function vaultRewrap(what){
+  const l=vaultLocal();let row;try{row=await vaultRow()}catch(e){return toast(e.message)}
+  if(!row||!l||l.kid!==row.kid)return toast('Unlock your journal first (Sync now)');const raw=b64d(l.k);let args={p_kid:row.kid,p_expect_kid:row.kid},rk;
+  if(what==='pass'){const pass=await askNewPass('change');if(!pass)return;const salt=rand(16);Object.assign(args,{p_salt:b64e(salt),p_iter:PB_ITER,p_wrapped:await sealB(await kekFrom(pass,salt,PB_ITER),raw,aad(row.kid))})}
+  else{if(!await ask('Make a new recovery key? Your old recovery key will stop working.'))return;rk=recGen();const rsalt=rand(16);Object.assign(args,{p_rsalt:b64e(rsalt),p_riter:RK_ITER,p_rwrapped:await sealB(await kekFrom(recNorm(rk),rsalt,RK_ITER),raw,aad(row.kid))})}
+  const{error}=await sb.rpc('save_vault',args);if(error)return toast(error.message);
+  if(rk)await showRecovery(rk);toast(what==='pass'?'Passphrase changed':'New recovery key saved')}
+async function onSignedIn(u){ACC.user=u;ACC.err='';$('accCode').value='';await loadProfile();render();if(await vaultEnsure())await cloudReconcile();renderAccount()}
 async function remoteInfo(){const{data,error}=await sb.from('journals').select('version,updated_at,device').eq('user_id',ACC.user.id);if(error)throw error;return data?.[0]||null}
 async function cloudReconcile(){
-  let m=syncMeta();const r=await remoteInfo().catch(e=>{ACC.err=e.message;return undefined});if(r===undefined)return renderAccount();
+  if(!vaultOk())return renderAccount();let m=syncMeta();const r=await remoteInfo().catch(e=>{ACC.err=e.message;return undefined});if(r===undefined)return renderAccount();
   ACC.remoteAt=r?.updated_at||null;const mine=m.uid===ACC.user.id,local=hasRealData();
   if(!mine)m={uid:ACC.user.id,version:0,dirty:local};
   if(!r){setSyncMeta(m);if(local)return cloudPush(true);return renderAccount()}
@@ -1244,22 +1337,26 @@ async function cloudReconcile(){
   setSyncMeta({...m,dirty:true});renderAccount()}// closed the dialog: decide later with Sync now
 async function cloudLoad(version,quiet){
   const{data,error}=await sb.from('journals').select('data,version,updated_at').eq('user_id',ACC.user.id);if(error){ACC.err=error.message;return renderAccount()}
-  const row=data?.[0];if(!row)return;if(hasRealData())keepUndo('sync');
-  applying=true;const drive=S.drive;load(row.data);if(!S.drive&&drive)S.drive=drive;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}applying=false;
-  setSyncMeta({uid:ACC.user.id,version:row.version,dirty:false,at:new Date().toISOString()});ACC.remoteAt=row.updated_at;ACC.err='';
+  const row=data?.[0];if(!row)return;let plain;
+  try{plain=await openJournal(row.data)}catch(e){if(e.message==='locked'){VK=null;if(await vaultEnsure())return cloudLoad(version,quiet);return renderAccount()}ACC.err='Could not decrypt the cloud copy ('+e.message+')';return renderAccount()}
+  if(hasRealData())keepUndo('sync');
+  applying=true;const drive=S.drive;load(plain);if(!S.drive&&drive)S.drive=drive;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}applying=false;
+  setSyncMeta({uid:ACC.user.id,version:row.version,dirty:typeof row.data?.d!=='string',at:new Date().toISOString()});ACC.remoteAt=row.updated_at;ACC.err='';
   DL=null;resetForm();render();if(!quiet)toast('Journal loaded from your account')}
 function cloudChanged(){if(!sb||!ACC.user||applying)return;const m=syncMeta();if(m.uid!==ACC.user.id)return;if(!m.dirty)setSyncMeta({...m,dirty:true});clearTimeout(syncTimer);syncTimer=setTimeout(()=>cloudPush(),3000);renderAccountSync()}
 async function cloudPush(force){
   if(!sb||!ACC.user||syncBusy)return;const m=syncMeta();if(m.uid!==ACC.user.id||(!m.dirty&&!force))return;
   if(!isPro()){ACC.err='';renderAccountSync();return}
-  if(!navigator.onLine){renderAccountSync();return}
-  syncBusy=true;renderAccountSync('Saving…');
-  const{data,error}=await sb.rpc('save_journal',{p_data:S,p_base:m.version||0,p_device:device()});syncBusy=false;
+  if(!navigator.onLine||!vaultOk()){renderAccountSync();return}
+  syncBusy=true;renderAccountSync('Encrypting and saving…');let env;
+  try{env=await sealJournal(S)}catch(e){syncBusy=false;ACC.err='Could not encrypt: '+e.message;return renderAccountSync()}
+  const{data,error}=await sb.rpc('save_journal',{p_data:env,p_base:m.version||0,p_device:device()});syncBusy=false;
   if(error){if(/conflict/.test(error.message)){ACC.err='';return cloudReconcile()}
+    if(/key changed|not encrypted/.test(error.message)){VK=null;ACC.err='';if(await vaultEnsure())return cloudReconcile();return renderAccount()}
     ACC.err=/plan expired/.test(error.message)?'Your plan has ended, so changes stay on this device only. Renew to sync again.':error.message;await loadProfile();render();return renderAccount()}
   const cur=syncMeta();setSyncMeta({...cur,version:data,dirty:cur.dirty&&cur.version!==m.version?true:false,at:new Date().toISOString()});ACC.remoteAt=new Date().toISOString();ACC.err='';
   if(syncMeta().dirty)cloudChanged();renderAccountSync()}
-async function cloudPull(){if(!sb||!ACC.user||syncBusy)return;const m=syncMeta();if(m.uid!==ACC.user.id)return;
+async function cloudPull(){if(!sb||!ACC.user||syncBusy||!vaultOk())return;const m=syncMeta();if(m.uid!==ACC.user.id)return;
   const r=await remoteInfo().catch(()=>null);if(!r)return;
   if(r.version>m.version){if(m.dirty)return cloudReconcile();await cloudLoad(r.version,true);toast('Updated with changes from '+(r.device||'your other device'))}
   else if(m.dirty)cloudPush()}
@@ -1270,7 +1367,7 @@ async function accVerify(){const email=$('accEmail').value.trim(),token=$('accCo
   const{error}=await sb.auth.verifyOtp({email,token,type:'email'});if(error)return toast(/expired|invalid/i.test(error.message)?'That code is wrong or has expired: ask for a new one':error.message);toast('Signed in')}
 async function accSignOut(){
   const v=await choose('Sign out of '+ACC.user.email+'?',[{v:'keep',label:'Sign out, keep the journal on this device'},{v:'wipe',label:'Sign out and remove it from this device',note:'Your cloud copy stays in your account. Use this on a shared device.'},{v:null,label:'Cancel'}]);if(!v)return;
-  if(syncMeta().dirty)await cloudPush(true);await sb.auth.signOut();setSyncMeta({});ACC.user=null;ACC.profile=null;ACC.pays=[];
+  if(syncMeta().dirty)await cloudPush(true);await sb.auth.signOut();setSyncMeta({});vaultForget();ACC.vault=null;ACC.user=null;ACC.profile=null;ACC.pays=[];
   if(v==='wipe'){localStorage.removeItem(KEY);localStorage.removeItem(BK_UNDO);load(null);S.sample=false;for(const p of S.ports){p.trades=[];p.funds=[];p.diary=[];p.xch=[]}save()}
   DL=null;render();toast('Signed out')}
 async function accPay(plan){
@@ -1289,8 +1386,9 @@ async function accVerifyPay(r){toast('Confirming your payment…');
   render();renderAccount();toast(isPro()?`Thank you! Pro is active until ${fmtD(ACC.profile.pro_until.slice(0,10))}`:'Payment received. Your plan will update within a few minutes; contact support if it does not.');
   if(isPro())cloudPush(true)}
 function renderAccountSync(busy){if(!CLOUD||!ACC.user)return;const m=syncMeta();
-  $('accSync').innerHTML=busy?esc(busy):ACC.err?`<span class="down">${esc(ACC.err)}</span>`:!isPro()?'<span class="down">Cloud sync is paused: it needs an active plan. Your journal is safe on this device.</span>':
-    m.dirty?(navigator.onLine?'Changes waiting to sync…':'Offline: changes will sync when you are back online.'):ACC.remoteAt?`✓ Synced · cloud copy saved ${esc(ago(ACC.remoteAt))}`:'✓ Synced. Changes save to your account automatically.'}
+  const ok=vaultOk();$('accE2E').hidden=!ok;$('accSyncNow').textContent=ok||!isPro()?'Sync now':ACC.vault?'Unlock':'Turn on sync';
+  $('accSync').innerHTML=busy?esc(busy):ACC.err?`<span class="down">${esc(ACC.err)}</span>`:isPro()&&!ok?`<span class="down">🔒 Sync is off on this device until you ${ACC.vault?'unlock your journal with your passphrase':'choose an encryption passphrase'}. Your journal is safe here meanwhile.</span>`:!isPro()?'<span class="down">Cloud sync is paused: it needs an active plan. Your journal is safe on this device.</span>':
+    m.dirty?(navigator.onLine?'Changes waiting to sync…':'Offline: changes will sync when you are back online.'):ACC.remoteAt?`🔒 Synced, end-to-end encrypted · cloud copy saved ${esc(ago(ACC.remoteAt))}`:'🔒 Synced, end-to-end encrypted. Only you can read your journal.'}
 function renderAccount(){if(!CLOUD)return;const u=ACC.user,pro=isPro(),pr=ACC.profile;
   const chip=$('accChip');chip.classList.toggle('pro',!!u&&pro);chip.textContent=!u?'Sign in':pr?.plan==='trial'&&pro?`Free trial · ${proDays()} day${proDays()===1?'':'s'} left`:pro?'Pro':'Free plan';
   $('accOut').hidden=!!u;$('accIn').hidden=!u;
@@ -1662,8 +1760,9 @@ $('csvFile').onchange=async e=>{const f=e.target.files[0];if(f){$('csvIn').value
 $('exportCsv').onclick=()=>exportTrades(true);$('tradesCsv').onclick=()=>exportTrades(false);$('closedCsv').onclick=exportClosed;$('posCsv').onclick=exportPositions;$('posImportOpen').onclick=()=>{const b=$('posImportBox');b.hidden=!b.hidden;if(!$('piDate').value)$('piDate').value=today();if(!b.hidden)b.scrollIntoView({block:'nearest'})};
 $('piImport').onclick=async()=>{const f=$('piFile').files[0];const txt=f?await f.text():$('piPaste').value;if(!txt.trim())return toast('Choose a CSV file or paste the rows');importPositions(txt)};$('fundCsvOut').onclick=exportFunds;$('ledgerCsv').onclick=exportLedger;$('statsCsv').onclick=exportStats;
 $('gdCopy').onclick=driveCopyScript;$('accSend').onclick=accSend;$('accVerify').onclick=accVerify;$('accCode').onkeydown=e=>{if(e.key==='Enter')accVerify()};$('accEmail').onkeydown=e=>{if(e.key==='Enter')accSend()};
-$('accOutBtn').onclick=accSignOut;$('accSyncNow').onclick=async()=>{if(!needPro('Cloud sync'))return;await cloudReconcile();await cloudPush(true);toast('Synced')};
-$('accDelCloud').onclick=async()=>{if(!await ask('Delete the copy of your journal saved in your account? This device keeps its copy, and it will be uploaded again the next time you make a change.'))return;const{error}=await sb.rpc('delete_my_journal');if(error)return toast(error.message);setSyncMeta({uid:ACC.user.id,version:0,dirty:false});ACC.remoteAt=null;renderAccount();toast('Cloud copy deleted')};
+$('accOutBtn').onclick=accSignOut;$('accSyncNow').onclick=async()=>{if(!needPro('Cloud sync'))return;if(!vaultOk()&&!await vaultEnsure())return renderAccount();await cloudReconcile();await cloudPush(true);toast('Synced')};
+$('accDelCloud').onclick=async()=>{if(!await ask('Delete the copy of your journal saved in your account, and its encryption key? This device keeps its copy. Sync stays off until you turn it on again with a new passphrase.'))return;const{error}=await sb.rpc('delete_my_journal');if(error)return toast(error.message);vaultForget();ACC.vault=null;setSyncMeta({uid:ACC.user.id,version:0,dirty:hasRealData()});ACC.remoteAt=null;renderAccount();toast('Cloud copy deleted')};
+$('accPass').onclick=()=>vaultRewrap('pass');$('accRec').onclick=()=>vaultRewrap('rec');
 $('accChip').onclick=()=>{show('set');setTimeout(()=>$('accCard').scrollIntoView({block:'start'}),50)};
 $('accPlans').addEventListener('click',e=>{const b=e.target.closest('[data-pay]');if(b)accPay(b.dataset.pay)});
 addEventListener('online',()=>cloudPush());
