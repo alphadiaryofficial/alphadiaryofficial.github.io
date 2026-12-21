@@ -225,6 +225,7 @@ dialog::backdrop{background:#1b1f3b66}
     <input id="q" placeholder="Search symbol, setup or notes" style="flex:1 1 220px">
     <select id="qSide" style="width:auto"><option value="">All sides</option><option>BUY</option><option>SELL</option></select>
     <select id="qSetup" style="width:auto"><option value="">All setups</option></select>
+    <button class="btn alt sm" id="tradesCsv" type="button" title="Downloads the trades shown, with charges and P&amp;L">Download CSV</button>
   </div>
   <div class="scroll"><table class="stack" id="tradeTable"></table></div>
 </section>
@@ -364,7 +365,8 @@ dialog::backdrop{background:#1b1f3b66}
     <div class="card"><h3>Booked P&amp;L by month</h3><div class="bars" id="monthBars"></div></div>
     <div class="card"><h3>By setup</h3><div class="scroll"><table id="setupTable"></table></div></div>
   </div>
-  <h3>Closed trades</h3>
+  <div class="row" style="justify-content:space-between;margin:24px 0 8px"><h3 style="margin:0">Closed trades</h3>
+    <div class="row"><button class="btn alt sm" id="closedCsv">Closed trades CSV</button><button class="btn alt sm" id="statsCsv">Summary CSV</button></div></div>
   <div class="scroll"><table class="stack" id="closedTable"></table></div>
 </section>
 
@@ -819,13 +821,55 @@ function renderCA(){
   $('caBox').innerHTML=`<h3 style="margin-top:0">Splits &amp; bonuses</h3><p class="note">Applied automatically on the ex-date: your shares go up and your buy price, stop loss and target come down by the same ratio, so value and P&amp;L don't jump. Untick one you already entered as a trade.</p>${CA.err?`<p class="down">${esc(CA.err)}</p>`:''}
   <div class="scroll"><table><thead><tr><th class="l">Ex-date</th><th class="l">Stock</th><th class="l">Action</th><th>Your shares</th><th>Applied</th></tr></thead><tbody>${A.map(a=>`<tr><td class="l">${esc(fmtD(a.d))}</td><td class="l"><b>${esc(a.sym)}</b></td><td class="l">${esc(caText(a))}<br><small class="mute">${esc(a.detail)}</small></td><td>${a.on?`${n(a.before)} → ${n(a.after)}`:a.entered?'<small class="mute">you entered a free buy</small>':`${n(a.before)} <small class="mute">(${a.maybe?'possible, tick to apply':'not applied'})</small>`}</td><td><input type="checkbox" data-ca="${esc(a.key)}" ${a.on?'checked':''} aria-label="Apply ${esc(caText(a))} for ${esc(a.sym)}" style="width:auto;min-height:0"></td></tr>`).join('')}</tbody></table></div>`;
 }
+function tradeRows(){const q=$('q').value.trim().toLowerCase(),side=$('qSide').value,setup=$('qSetup').value;
+  return[...P().trades].sort((a,b)=>a.date>b.date?-1:a.date<b.date?1:0).filter(t=>(!side||t.side===side)&&(!setup||t.setup===setup)&&(!q||[t.sym,t.setup,t.notes].join(' ').toLowerCase().includes(q)))}
+// ---------- CSV exports ----------
+const fileName=k=>`${k}-${P().name.replace(/[^\w-]+/g,'-')}-${today()}.csv`;
+const csvNum=(v,dp=2)=>v==null||v===''||!isFinite(v)?'':String(Math.round(v*10**dp)/10**dp);
+const toCsv=(head,rows)=>[head.map(csvCell).join(','),...rows.map(r=>r.map(v=>typeof v==='number'?csvNum(v):csvCell(v??'')).join(','))].join('\n')+'\n';
+// Trades: the columns Settings → Import reads (Charges = only charges you typed), then the worked-out figures.
+function exportTrades(all){
+  const list=all?[...P().trades].sort((a,b)=>a.date<b.date?-1:1):tradeRows().reverse();if(!list.length)return toast('No trades to download');
+  const cl=Object.fromEntries(C.closed.map(c=>[c.id,c])),R=ratesOf(P());
+  const rows=list.map(t=>{const ch=C.tchg[t.id]||{},a=ch.auto||{},c=cl[t.id];
+    return[t.date,t.sym,t.exch||'NSE',t.side,+t.qty,+t.price,nz(t.sl),nz(t.tgt),ch.man?ch.c:null,t.setup,t.notes,
+      t.qty*t.price,ch.c,ch.man?'entered':'auto ('+(R.name||'broker')+')',a.brk,a.stt,a.txn,a.sebi,a.stamp,a.gst,a.dp,a.intra?'yes':'no',
+      c?c.cost:null,c?c.proceeds:null,c?c.pnl:null,c?.ret==null?null:c.ret*100,c?Math.round(c.hold):null,c?.r??null]});
+  download(fileName('trades'),toCsv(['Date','Symbol','Exchange','Side','Qty','Price','SL','Target','Charges','Setup','Notes','Value','Charges used','Charges source','Brokerage','STT','Exchange txn','SEBI','Stamp duty','GST','DP','Intraday','Cost (FIFO)','Proceeds','P&L','Return %','Held days','R'],rows),'text/csv');
+  toast(`Downloaded ${rows.length} trades`)}
+function exportClosed(){
+  const cl=C.closed.filter(c=>c.cost>0);if(!cl.length)return toast('No closed trades yet');
+  download(fileName('closed-trades'),toCsv(['Bought','Sold','Symbol','Qty','Cost','Proceeds','Charges','P&L','P&L before charges','Return %','Held days','Risk at entry','R','Result','Setup','Notes'],
+    cl.map(c=>[c.entry,c.date,c.sym,+c.qty,c.cost,c.proceeds,c.chg,c.pnl,c.gross,c.ret==null?null:c.ret*100,Math.round(c.hold),c.risk,c.r,c.pnl>0?'win':'loss',c.setup,c.notes])),'text/csv');
+  toast(`Downloaded ${cl.length} closed trades`)}
+function exportStats(){
+  const{cl,st,avgSize,rs,avgR,plan,avgRR,cashPct}=statMetrics(),P100=v=>v==null?null:v*100,rows=[];
+  const sec=(name,head,list)=>{if(rows.length)rows.push([]);rows.push([name]);rows.push(head);rows.push(...list)};
+  sec('Summary',['Metric','Value','Note'],[
+    ['Total trades',cl.length+C.holds.length,`${cl.length} closed, ${C.holds.length} open`],
+    ['Win rate %',P100(st.win),`${st.w.length} wins, ${st.l.length} losses`],['Avg gain %',P100(st.avgW),'winners'],['Avg loss %',P100(st.avgL==null?null:Math.abs(st.avgL)),'losers'],
+    ['Avg position size %',P100(avgSize),'of total assets when bought'],['Avg holding days',st.hold==null?null:Math.round(st.hold),'closed trades'],
+    ['Avg R',avgR,`${rs.length} trades with a stop loss`],['Avg R:R planned',avgRR,`${plan.length} buys with stop loss and target`],
+    ['Profit factor',st.pf===Infinity?'no losses':st.pf,'gains / losses'],['Expectancy per trade',st.exp,'rupees'],['Max drawdown',st.dd||null,'on booked P&L'],
+    ['Largest win',st.best&&st.best.pnl>0?st.best.pnl:null,st.best?.pnl>0?st.best.sym:''],['Largest loss',st.worst&&st.worst.pnl<0?st.worst.pnl:null,st.worst?.pnl<0?st.worst.sym:''],
+    ['Current streak',st.streak,'positive = wins in a row, negative = losses'],['Open positions',C.holds.length,''],['Value of open positions',C.value,''],
+    ['Cash %',P100(cashPct),C.hasFunds?'of total assets':'add deposits to see this'],['Cash',C.hasFunds?C.cash:null,'remaining funds'],
+    ['Booked P&L',C.realised-C.xchTot,'after all charges'],['Unrealised P&L',C.unreal,''],['XIRR %',P100(C.px),C.useDep?'on deposits & withdrawals':'on buys & sells']]);
+  const m={};for(const c of cl){const k=c.date.slice(0,7);(m[k]??={n:0,w:0,p:0});m[k].n++;if(c.pnl>0)m[k].w++;m[k].p+=c.pnl}
+  sec('By month',['Month','Closed trades','Wins','Win rate %','Booked P&L'],Object.keys(m).sort().map(k=>[k,m[k].n,m[k].w,m[k].w/m[k].n*100,m[k].p]));
+  const s={};for(const c of cl){const k=c.setup||'(none)';(s[k]??={n:0,w:0,p:0});s[k].n++;if(c.pnl>0)s[k].w++;s[k].p+=c.pnl}
+  sec('By setup',['Setup','Closed trades','Wins','Win rate %','Booked P&L'],Object.entries(s).sort((a,b)=>b[1].p-a[1].p).map(([k,v])=>[k,v.n,v.w,v.w/v.n*100,v.p]));
+  const y={};for(const c of cl){const k=c.date.slice(0,4);(y[k]??={n:0,w:0,p:0});y[k].n++;if(c.pnl>0)y[k].w++;y[k].p+=c.pnl}
+  sec('By year',['Year','Closed trades','Wins','Win rate %','Booked P&L'],Object.keys(y).sort().map(k=>[k,y[k].n,y[k].w,y[k].w/y[k].n*100,y[k].p]));
+  const txt=rows.map(r=>r.map(v=>typeof v==='number'?csvNum(v):csvCell(v??'')).join(',')).join('\n')+'\n';
+  download(fileName('analytics'),txt,'text/csv');toast('Downloaded analytics summary')}
 function renderTrades(){
   const q=$('q').value.trim().toLowerCase(),side=$('qSide').value,setup=$('qSetup').value;
   const setups=[...new Set(P().trades.map(t=>t.setup).filter(Boolean))].sort();
   $('qSetup').innerHTML='<option value="">All setups</option>'+setups.map(s=>`<option ${s===setup?'selected':''}>${esc(s)}</option>`).join('');
   const pnl=Object.fromEntries(C.closed.map(c=>[c.id,c])),st=closedStats(C.closed);
   $('tradeKpis').innerHTML=kpiHtml([['Total trades',P().trades.length,'',`${C.holds.length} open · ${C.closed.length} closed`],['Profit / loss',`${st.w.length}P / ${st.l.length}L`,'','among closed trades'],['Win rate',st.win==null?'—':(st.win*100).toFixed(1)+'%',st.win==null?'':st.win>=.5?'up':'down','of closed trades'],['Charges paid',cmp(C.tradeChg),'down','on these trades']]);
-  const rows=[...P().trades].sort((a,b)=>a.date>b.date?-1:a.date<b.date?1:0).filter(t=>(!side||t.side===side)&&(!setup||t.setup===setup)&&(!q||[t.sym,t.setup,t.notes].join(' ').toLowerCase().includes(q)));
+  const rows=tradeRows();
   const pc=(x,p)=>x==null?'—':inr(x,2)+`<br><small class="mute">${pct(Math.abs(x-p)/p,1).replace('+','')}</small>`;
   $('tradeTable').innerHTML=`<thead><tr><th>Date</th><th class="l">Symbol</th><th class="l">Side</th><th>Qty</th><th>Price</th><th>Value</th><th>Charges</th><th>SL</th><th>Target</th><th>P&amp;L</th><th class="l">Setup</th><th class="l">Notes</th><th></th></tr></thead><tbody>`+
    (rows.length?rows.map(t=>{const c=pnl[t.id],ch=C.tchg[t.id];return`<tr><td>${esc(fmtD(t.date))}</td><td class="l"><b>${esc(t.sym)}</b><br><small class="mute">${esc(t.exch||'NSE')}${ch?.auto?.intra?' · intraday':''}</small></td><td class="l"><span class="pill ${esc(t.side)}">${esc(t.side)}</span></td><td>${esc(+t.qty)}</td><td>${inr(+t.price,2)}</td><td>${inr(t.qty*t.price)}</td><td>${ch?inr(ch.c,2)+(ch.man?'<br><small class="mute">entered</small>':''):''}</td><td>${t.side==='BUY'?pc(nz(t.sl),+t.price):''}</td><td>${t.side==='BUY'?pc(nz(t.tgt),+t.price):''}</td><td class="${c?cls(c.pnl):''}">${c?inr(c.pnl)+'<br><small>'+pct(c.ret)+'</small>':''}</td><td class="l">${esc(t.setup)}</td><td class="l">${esc(t.notes)}</td><td><div class="row" style="justify-content:flex-end;flex-wrap:nowrap"><button class="btn alt sm" data-edit="${esc(t.id)}">Edit</button><button class="btn alt sm" data-del="${esc(t.id)}" aria-label="Delete">✕</button></div></td></tr>`}).join(''):`<tr><td colspan="13" class="l mute">No trades match.</td></tr>`)+'</tbody>';
@@ -873,7 +917,7 @@ function renderDiary(){
     <div><span class="tag">${esc(fmtD(e.date))}</span>${e.mood?`<span class="tag">${esc(e.mood)}</span>`:''}${e.mkt?`<span class="tag">${esc(e.mkt)}</span>`:''}${e.nifty?`<span class="tag">Nifty ${esc(e.nifty)}%</span>`:''}</div>
     ${e.text?`<p>${esc(e.text)}</p>`:''}${e.lessons?`<p><b>Lesson:</b> ${esc(e.lessons)}</p>`:''}${e.improve?`<p><b>Do better:</b> ${esc(e.improve)}</p>`:''}</div>`).join(''):'<p class="mute" style="margin:0">No diary entries yet.</p>';
 }
-function renderStats(){
+function statMetrics(){
   const cl=C.closed.filter(c=>c.cost>0),st=closedStats(cl),D=dl(),R=D?.rows||[];
   // capital on a date: total assets that day (needs deposits and the price history)
   const capOn=d=>{if(!C.hasFunds||!R.length)return null;let lo=0,hi=R.length-1,r=null;while(lo<=hi){const m=lo+hi>>1;if(R[m].d<=d){r=R[m];lo=m+1}else hi=m-1}return r?.assets||null};
@@ -881,7 +925,11 @@ function renderStats(){
   const avgSize=sizes.length?sizes.reduce((a,b)=>a+b,0)/sizes.length:null;
   const rs=cl.filter(c=>c.r!=null),avgR=rs.length?rs.reduce((a,c)=>a+c.r,0)/rs.length:null;
   const plan=P().trades.filter(t=>t.side==='BUY'&&nz(t.sl)!=null&&nz(t.tgt)!=null&&+t.price>+t.sl).map(t=>(t.tgt-t.price)/(t.price-t.sl)),avgRR=plan.length?plan.reduce((a,b)=>a+b,0)/plan.length:null;
-  const cashPct=C.hasFunds&&C.assets?C.cash/C.assets:null,num=(v,d=2)=>v==null?'—':v.toFixed(d);
+  const cashPct=C.hasFunds&&C.assets?C.cash/C.assets:null;
+  return{cl,st,R,avgSize,rs,avgR,plan,avgRR,cashPct};
+}
+function renderStats(){
+  const{cl,st,R,avgSize,rs,avgR,plan,avgRR,cashPct}=statMetrics(),num=(v,d=2)=>v==null?'—':v.toFixed(d);
   const sizeNote=C.hasFunds?(R.length?'of total assets when bought':'loading price history…'):'add deposits to see this';
   $('statKpis').innerHTML=kpiHtml([
     ['Total trades',cl.length+C.holds.length,'',`${cl.length} closed · ${C.holds.length} open`],
@@ -1296,7 +1344,7 @@ $('nb_add').onclick=()=>{const name=$('nb_name').value.trim(),code=$('nb_code').
 $('navRefresh').onclick=()=>refreshNavs(true);
 $('csvImport').onclick=()=>importCSV($('csvIn').value,$('csvReplace').checked);
 $('csvFile').onchange=async e=>{const f=e.target.files[0];if(f){$('csvIn').value=await f.text();e.target.value=''}};
-$('exportCsv').onclick=()=>download(`trades-${P().name.replace(/\W+/g,'-')}-${today()}.csv`,['Date,Symbol,Exchange,Side,Qty,Price,SL,Target,Charges,Setup,Notes,Auto charges',...[...P().trades].sort((a,b)=>a.date<b.date?-1:1).map(t=>[t.date,t.sym,t.exch||'NSE',t.side,t.qty,t.price,t.sl??'',t.tgt??'',t.chg??'',t.setup,t.notes,C.tchg[t.id]?.auto?.total.toFixed(2)].map(csvCell).join(','))].join('\n'),'text/csv');
+$('exportCsv').onclick=()=>exportTrades(true);$('tradesCsv').onclick=()=>exportTrades(false);$('closedCsv').onclick=exportClosed;$('statsCsv').onclick=exportStats;
 $('exportJson').onclick=()=>download('trade-journal-backup-'+today()+'.json',JSON.stringify(S,null,1),'application/json');
 $('importJson').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const v=JSON.parse(await f.text());if(!Array.isArray(v.trades)&&!Array.isArray(v.ports))throw 0;if(await ask('Replace all current data with this backup?')){load(v);save();render();toast('Backup restored');refreshNavs(false)}}catch(err){toast('That file is not a valid backup')}e.target.value=''};
 $('wipe').onclick=async()=>{if(await ask('Delete all portfolios, trades, funds, diary and prices from this browser? Download a backup first if unsure.')){S.ports=[newPort('Main','main')];S.cur='main';S.prices={};S.sample=false;save();render();toast('All data deleted')}};
