@@ -9,7 +9,8 @@ The trade journal reads these files to draw the daily report and M2M history.
 Usage:
   python3 tools/update-history.py                 # catch up to today
   python3 tools/update-history.py --from 2023-01-01   # first run / backfill
-Prices are as traded (not adjusted for splits or bonuses).
+Prices are as traded. Splits and bonuses are listed separately in history/actions.csv
+(tools/update-actions.py); the app adjusts your share count on each ex-date.
 """
 import argparse, csv, datetime as dt, io, json, sys, time, urllib.error, urllib.request, zipfile
 from pathlib import Path

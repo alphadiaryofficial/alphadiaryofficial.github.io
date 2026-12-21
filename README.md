@@ -8,6 +8,7 @@ A single-page web app (`index.html`) for journaling Indian stock trades. Open it
 - **Trades** – add/edit with NSE symbol autocomplete; charges are worked out automatically from your broker unless you type them.
 - **Funds** – deposits and withdrawals → cash, total assets, exposure.
 - **Charges** – per-trade brokerage, STT, exchange, SEBI, stamp duty, GST and DP charges for Zerodha, Dhan, Fyers, Groww, Angel One or custom rates; what your trades would cost at each broker; other charges (AMC, MTF interest…).
+- **Daily report** – value, M2M, booked and total P&L for every trading day since 2023, with a chart. Splits and bonuses are applied on their ex-date (listed on the Positions page, where each can be switched off).
 - **Diary** – daily entries with mood, market sentiment, Nifty %, lessons; calendar view.
 - **Analytics** – win rate, profit factor, expectancy, max drawdown, trade-by-trade P&L, by month and by setup.
 - **Settings** – portfolios, Google Sheet price sync, benchmarks, CSV import, backup.
@@ -15,5 +16,7 @@ A single-page web app (`index.html`) for journaling Indian stock trades. Open it
 ## Data sources
 - Benchmarks: https://api.mfapi.in (AMFI NAVs; indices via index funds).
 - Live prices and indices: your published Google Sheet (`live-prices-sheet.xlsx` template, built by `tools/make-price-sheet.py`).
+- Daily closing prices: NSE bhavcopies in `history/<year>/<SYMBOL>.csv`, added each weekday evening by a GitHub Action (`tools/update-history.py`).
+- Splits and bonuses: `history/actions.csv`, from NSE's daily corporate-action files plus a check of price falls for anything those files miss (`tools/update-actions.py`).
 - NSE symbol list: `nse-symbols.js`, rebuilt by `tools/update-nse-symbols.py`.
 - Broker rates: each broker's pricing page, checked 21 Dec 2026 (see the `BROKERS` table in `index.html`).

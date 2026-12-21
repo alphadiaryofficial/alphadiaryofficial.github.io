@@ -180,6 +180,7 @@ dialog::backdrop{background:#1b1f3b66}
     <label class="row" style="color:var(--ink)">Sort <select id="posSort" style="width:auto;min-height:38px;padding:6px 8px"><option value="val">Value</option><option value="pnl">P&amp;L</option><option value="ret">% P&amp;L</option><option value="risk">Risk</option><option value="sym">Name</option></select></label>
   </div>
   <div id="posBox"></div>
+  <div id="caBox" class="card" style="margin-top:16px" hidden></div>
   <details>
     <summary>Paste prices in bulk</summary>
     <p class="note">One per line: <code>SYMBOL,PRICE</code> (tab-separated works too).</p>
@@ -552,12 +553,35 @@ function chargesFor(trades,R){
 }
 
 // ---------- maths ----------
+// ---------- splits and bonuses (history/actions.csv, built from NSE files) ----------
+const CA={by:{},loaded:false,err:''};
+async function loadActions(){
+  if(location.protocol==='file:')return;
+  try{const r=await fetch('history/actions.csv',{cache:'no-cache'});if(!r.ok)throw 0;
+    for(const l of (await r.text()).split('\n').slice(1)){const[sym,d,f,kind,...det]=l.split(',');if(!sym||!(+f>0))continue;(CA.by[sym]??=[]).push({sym,d,f:+f,kind,detail:det.join(',')})}
+    CA.loaded=true;render()}catch(e){CA.err='Could not load splits and bonuses.'}}
+function actionsFor(port){
+  const first={};for(const t of port.trades)if(!first[t.sym]||t.date<first[t.sym])first[t.sym]=t.date;
+  const off=new Set(port.caOff||[]),on=new Set(port.caOn||[]),T=today(),out=[];
+  for(const sym in first)for(const a of CA.by[sym]||[]){if(a.d<=first[sym]||a.d>T)continue;const key=sym+'|'+a.d;
+    // a bonus or split you already entered yourself as a free (price 0) buy near the ex-date
+    const entered=port.trades.some(t=>t.sym===sym&&t.side==='BUY'&&+t.price===0&&Math.abs(days(t.date,a.d))<=45);
+    out.push({...a,key,entered,on:off.has(key)?false:on.has(key)?true:!entered})}
+  return out.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0)}
+function applyAction(lots,a){const L=lots[a.sym];a.before=L?L.reduce((s,l)=>s+l.qty,0):0;
+  if(L)for(const l of L){l.qty*=a.f;l.unit/=a.f;if(l.price!=null)l.price/=a.f;if(l.sl!=null)l.sl/=a.f;if(l.tgt!=null)l.tgt/=a.f}
+  a.after=a.before*a.f}
+function caFactor(acts,sym,date){let f=1;for(const a of acts)if(a.sym===sym&&a.d>date)f/=a.f;return f}
+const caText=a=>{const f=a.f;if(a.kind==='bonus'){const r=f-1,b=[1,2,3,4,5,6,7,8,9,10].find(b=>Math.abs(r*b-Math.round(r*b))<1e-6)||1;return`Bonus ${Math.round(r*b)}:${b}`}
+  return f>=1?`Split 1 → ${+f.toFixed(3)}`:`Consolidation ${+(1/f).toFixed(3)} → 1`};
 function compute(port){
   port=port||P();
   const R=ratesOf(port),CH=chargesFor(port.trades,R);
   const tr=[...port.trades].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.side==='BUY'?-1:1));
   const lots={},closed=[],flows=[],warn=[],tchg={},parts=Object.fromEntries(CHG_PARTS.map(([k])=>[k,0]));let buys=0,sells=0,manualChg=0;
-  for(const t of tr){
+  const acts=actionsFor(port),caOn=acts.filter(a=>a.on);let ai=0;
+  const applyTo=d=>{while(ai<caOn.length&&caOn[ai].d<=d)applyAction(lots,caOn[ai++])};
+  for(const t of tr){applyTo(t.date);
     const q=+t.qty,p=+t.price,v=q*p,auto=CH[t.id],man=nz(t.chg),c=man!=null?man:auto.total;
     tchg[t.id]={c,man:man!=null,auto};
     if(man!=null)manualChg+=man;else for(const[k]of CHG_PARTS)parts[k]+=auto[k];
@@ -571,12 +595,13 @@ function compute(port){
       closed.push({...t,cost,proceeds,pnl,gross:m?v*f-gcost:0,ret:cost?pnl/cost:null,hold:m?hd/m:0,chg:c});
     }
   }
-  const lastPrice={};for(const t of tr)lastPrice[t.sym]=+t.price;
+  applyTo(today());
+  const lastPrice={};for(const t of tr)lastPrice[t.sym]=+t.price*caFactor(caOn,t.sym,t.date);
   const holds=Object.entries(lots).filter(([,L])=>L.reduce((s,l)=>s+l.qty,0)>1e-9).map(([sym,L])=>{
     const qty=L.reduce((s,l)=>s+l.qty,0),inv=L.reduce((s,l)=>s+l.qty*l.unit,0),pr=S.prices[sym];
     const hl=pr?null:histLast(sym),ltp=pr?.p??hl?.[1]??lastPrice[sym],val=qty*ltp,first=L[0].date,avg=inv/qty;
     const dc=pr?.c!=null&&isFinite(pr.c)&&pr.d===today()?pr.c:null,day=dc==null?null:val-val/(1+dc);
-    const ref=[...L].reverse().find(l=>l.sl!=null||l.tgt!=null)||L[L.length-1],sl=ref.sl,tgt=ref.tgt;
+    const ref=[...L].reverse().find(l=>l.sl!=null||l.tgt!=null)||L[L.length-1],r4=x=>x==null?null:+x.toFixed(4),sl=r4(ref.sl),tgt=r4(ref.tgt);
     const risk=sl==null?null:Math.max(0,avg-sl)*qty,curR=sl!=null&&avg>sl?(ltp-avg)/(avg-sl):null,rr=sl!=null&&tgt!=null&&avg>sl?(tgt-avg)/(avg-sl):null;
     return{sym,qty,inv,avg,ltp,stale:!pr&&!hl,priceDate:pr?.d??hl?.[0],priceTime:pr?.t,src:pr?.src??(hl?'NSE close':undefined),dc,day,val,pnl:val-inv,ret:(val-inv)/inv,first,sl,tgt,tid:ref.tid,risk,curR,rr};
   });
@@ -599,7 +624,7 @@ function compute(port){
     const last=v.d[v.d.length-1],bval=units*last[1];
     return{...b,color:COLORS[i%COLORS.length],v,units,value:bval,navDate:last[0],early,xirr:bval>0?xirr([...cf,{date:T,amt:bval}]):null,gain:bval+sumF};
   });
-  return{port,R,CH,tchg,parts,manualChg,tradeChg,xchTot,tr,flows,cf,useDep,term,closed,holds,value,invested,realised,realisedGross,unreal:value-invested,buys,sells,gain,px,bench,warn,
+  return{acts,port,R,CH,tchg,parts,manualChg,tradeChg,xchTot,tr,flows,cf,useDep,term,closed,holds,value,invested,realised,realisedGross,unreal:value-invested,buys,sells,gain,px,bench,warn,
     dayChg,dayPct:dayBase?dayChg/dayBase:null,stale:holds.filter(h=>h.stale),hasFunds,dep,wd,cash,assets,risk,exposure:assets?value/assets:null};
 }
 function closedStats(cl){
@@ -712,6 +737,7 @@ function renderPos(){
   [...$('viewSeg').children].forEach(x=>x.classList.toggle('on',x.dataset.v===S.view));
   const priceNote=h=>h.stale?'last trade price':(h.src==='sheet'?'sheet · ':h.src==='NSE close'?'NSE close · ':'manual · ')+esc(h.priceDate===today()&&h.priceTime?h.priceTime:fmtS(h.priceDate));
   const riskTxt=h=>h.sl==null?'<span class="mute">No SL</span>':h.risk?`<span class="down">${pp(h.risk/assets,2)}</span>`:'<span class="up">In profit</span>';
+  renderCA();
   if(!H.length){$('posBox').innerHTML='<p class="mute">No open positions.</p>';return}
   if(S.view==='cards'){
     $('posBox').innerHTML='<div class="pcards">'+H.map(h=>`<article class="pc"><header><div><b>${esc(h.sym)}</b><br><small class="mute">${+h.qty.toFixed(4)} qty · since ${esc(fmtD(h.first))}</small></div><div class="r ${cls(h.pnl)}">${inr(h.pnl)}<br><small>${pct(h.ret,2)}</small></div></header>
@@ -724,6 +750,13 @@ function renderPos(){
      H.map(h=>`<tr><td><b>${esc(h.sym)}</b><br><small class="mute">since ${esc(fmtD(h.first))}</small></td><td>${+h.qty.toFixed(4)}</td><td>${inr(h.avg,2)}</td><td><input class="ltp" type="number" step="any" data-ltp="${esc(h.sym)}" value="${h.ltp}" aria-label="Price of ${esc(h.sym)}"><br><small class="mute">${priceNote(h)}</small></td><td class="${cls(h.dc)}">${h.dc==null?'—':pct(h.dc,2)+'<br><small>'+cmp(h.day)+'</small>'}</td><td>${inr(h.inv)}</td><td>${inr(h.val)}</td><td class="${cls(h.pnl)}">${inr(h.pnl)}<br><small>${pct(h.ret)}</small></td><td>${h.sl==null?'—':inr(h.sl,2)}</td><td>${h.tgt==null?'—':inr(h.tgt,2)}</td><td>${riskTxt(h)}</td><td>${(h.val/(C.hasFunds?assets:tot)*100).toFixed(1)}%</td></tr>`).join('')+
      `</tbody><tfoot><tr><td>Total</td><td></td><td></td><td></td><td class="${cls(C.dayChg)}">${C.dayChg==null?'':cmp(C.dayChg)}</td><td>${inr(C.invested)}</td><td>${inr(C.value)}</td><td class="${cls(C.unreal)}">${inr(C.unreal)}</td><td></td><td></td><td class="down">${cmp(C.risk)}</td><td></td></tr></tfoot></table></div>`+(C.warn.length?`<p class="down">${C.warn.map(esc).join('<br>')}</p>`:'');
   }
+}
+function renderCA(){
+  const A=C.acts.filter(a=>a.on?a.before>1e-9:a.entered||(P().caOff||[]).includes(a.key)).reverse();
+  $('caBox').hidden=!A.length&&!CA.err;if($('caBox').hidden)return;
+  const n=q=>+q.toFixed(4);
+  $('caBox').innerHTML=`<h3 style="margin-top:0">Splits &amp; bonuses</h3><p class="note">Applied automatically on the ex-date: your shares go up and your buy price, stop loss and target come down by the same ratio, so value and P&amp;L don't jump. Untick one you already entered as a trade.</p>${CA.err?`<p class="down">${esc(CA.err)}</p>`:''}
+  <div class="scroll"><table><thead><tr><th class="l">Ex-date</th><th class="l">Stock</th><th class="l">Action</th><th>Your shares</th><th>Applied</th></tr></thead><tbody>${A.map(a=>`<tr><td class="l">${esc(fmtD(a.d))}</td><td class="l"><b>${esc(a.sym)}</b></td><td class="l">${esc(caText(a))}<br><small class="mute">${esc(a.detail)}</small></td><td>${a.on?`${n(a.before)} → ${n(a.after)}`:a.entered?'<small class="mute">you entered a free buy</small>':'—'}</td><td><input type="checkbox" data-ca="${esc(a.key)}" ${a.on?'checked':''} aria-label="Apply ${esc(caText(a))} for ${esc(a.sym)}" style="width:auto;min-height:0"></td></tr>`).join('')}</tbody></table></div>`;
 }
 function renderTrades(){
   const q=$('q').value.trim().toLowerCase(),side=$('qSide').value,setup=$('qSetup').value;
@@ -990,8 +1023,10 @@ function computeDaily(port){
   const live=Object.values(S.prices).some(p=>p.d===T);if(live&&T>HIST.meta.last)dset.add(T);
   const D=[...dset].filter(d=>d<=T).sort();
   const funds=[...port.funds].sort((a,b)=>a.date<b.date?-1:1),xch=[...port.xch].sort((a,b)=>a.date<b.date?-1:1),hasFunds=funds.length>0;
-  const lots={},idx=Object.fromEntries(syms.map(s=>[s,0])),last={};let ti=0,fi=0,xi=0,booked=0,cash=0,xc=0,prev=null;const rows=[];
+  const lots={},idx=Object.fromEntries(syms.map(s=>[s,0])),last={};let ti=0,fi=0,xi=0,ai=0,booked=0,cash=0,xc=0,prev=null;const rows=[];
+  const caOn=actionsFor(port).filter(a=>a.on);
   for(const d of D){
+    while(ai<caOn.length&&caOn[ai].d<=d){const a=caOn[ai++];applyAction(lots,a);if(a.sym in last&&!series[a.sym].length)last[a.sym]/=a.f}
     while(fi<funds.length&&funds[fi].date<=d){const f=funds[fi++];cash+=f.type==='dep'?+f.amt:-f.amt}
     while(xi<xch.length&&xch[xi].date<=d){const x=xch[xi++];cash-=+x.amt;xc+=+x.amt}
     let flow=0;
@@ -1076,7 +1111,7 @@ $('q').addEventListener('input',renderTrades);$('qSide').addEventListener('chang
 // positions
 $('posBox').addEventListener('change',e=>setTimeout(()=>{
   const i=e.target.closest('[data-ltp]');if(i){const v=+i.value;if(v>0){S.prices[i.dataset.ltp]={p:v,d:today(),t:nowTime(),src:'manual'};save();render();toast('Price updated')}return}
-  const s=e.target.closest('[data-slf]');if(s){const t=S.ports.flatMap(p=>p.trades).find(x=>x.id===s.dataset.tid);if(t){t[s.dataset.slf]=nz(s.value);save();render();toast(s.dataset.slf==='sl'?'Stop loss saved':'Target saved')}}}));
+  const s=e.target.closest('[data-slf]');if(s){const t=S.ports.flatMap(p=>p.trades).find(x=>x.id===s.dataset.tid);if(t){const v=nz(s.value),f=caFactor(C.acts.filter(a=>a.on),t.sym,t.date);t[s.dataset.slf]=v==null?null:v/f;save();render();toast(s.dataset.slf==='sl'?'Stop loss saved':'Target saved')}}}));
 $('priceApply').onclick=()=>{let n=0;for(const line of $('priceBulk').value.split(/\n/)){const p=line.split(/[\t,;]+/).map(s=>s.trim());if(p.length<2)continue;const sym=p[0].toUpperCase().replace(/^NSE:|^BSE:/,''),v=num(p[1]);if(sym&&v>0){S.prices[sym]={p:v,d:today(),t:nowTime(),src:'manual'};n++}}save();render();$('priceBulk').value='';toast(`Updated ${n} prices`)};
 $('priceCopy').onclick=async()=>{const s=C.holds.map(h=>h.sym).join('\n');try{await navigator.clipboard.writeText(s);toast('Symbols copied')}catch(e){$('priceBulk').value=C.holds.map(h=>h.sym+',').join('\n');toast('Symbols put in the box')}};
 // funds
@@ -1086,6 +1121,7 @@ $('fundTable').addEventListener('click',async e=>{const b=e.target.closest('[dat
 $('fundImport').onclick=()=>importFunds($('fundCsv').value);
 // charges
 $('brokerSel').onchange=e=>{const p=P();if(e.target.value==='custom'&&!p.rates){const b=BROKERS[p.broker]||BROKERS[DEFAULT_BROKER];p.rates={del:{...b.del},intra:{...b.intra},dp:b.dp}}p.broker=e.target.value;p.brokerSet=true;save();render();toast('Charges now use '+BROKERS[p.broker].name)};
+$('caBox').addEventListener('change',e=>{const c=e.target.closest('[data-ca]');if(!c)return;const p=P(),k=c.dataset.ca;p.caOff=(p.caOff||[]).filter(x=>x!==k);p.caOn=(p.caOn||[]).filter(x=>x!==k);(c.checked?p.caOn:p.caOff).push(k);save();setTimeout(render);toast(c.checked?'Applied':'Not applied')});
 $('customRates').addEventListener('change',()=>setTimeout(()=>{const r=P().rates;r.del={flat:nz($('cr_df').value),pct:nz($('cr_dp').value)};r.intra={flat:nz($('cr_if').value),pct:nz($('cr_ip').value)};r.dp=nz($('cr_dpc').value)||0;save();render()}));
 $('xchForm').addEventListener('submit',e=>{e.preventDefault();const amt=+$('xc_amt').value;if(!(amt>0))return toast('Enter an amount');dropSample();P().xch.push({id:uid(),date:$('xc_date').value,type:$('xc_type').value,amt,note:$('xc_note').value.trim()});save();render();$('xc_amt').value='';$('xc_note').value='';toast('Charge added')});
 $('xchTable').addEventListener('click',async e=>{const b=e.target.closest('[data-delx]');if(b&&await ask('Delete this charge?')){P().xch=P().xch.filter(x=>x.id!==b.dataset.delx);save();render()}});
@@ -1123,7 +1159,7 @@ $('importJson').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{co
 $('wipe').onclick=async()=>{if(await ask('Delete all portfolios, trades, funds, diary and prices from this browser? Download a backup first if unsure.')){S.ports=[newPort('Main','main')];S.cur='main';S.prices={};S.sample=false;save();render();toast('All data deleted')}};
 new ResizeObserver(()=>{if(!C)return;if($('dash').classList.contains('on'))drawChart();if($('stats').classList.contains('on'))drawTradeBars(C.closed.filter(c=>c.cost>0));if($('daily').classList.contains('on'))drawDaily()}).observe(document.body);
 
-load();resetForm();diaryReset();for(const id of['fd_date','xc_date'])$(id).value=today();
+loadActions();load();resetForm();diaryReset();for(const id of['fd_date','xc_date'])$(id).value=today();
 render();show(location.hash.slice(1)||'dash');refreshNavs(false);syncPrices(false);
 }
 </script>
