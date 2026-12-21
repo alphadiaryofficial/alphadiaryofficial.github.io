@@ -116,6 +116,7 @@ dialog::backdrop{background:#1b1f3b66}
     <button data-t="trades">Trades</button>
     <button data-t="funds">Funds</button>
     <button data-t="charges">Charges</button>
+    <button data-t="daily">Daily report</button>
     <button data-t="diary">Diary</button>
     <button data-t="stats">Analytics</button>
     <button data-t="set">Settings</button>
@@ -155,7 +156,7 @@ dialog::backdrop{background:#1b1f3b66}
   <div class="card">
     <svg id="chart" class="chart" role="img" aria-label="Benchmark value over time"></svg>
     <div class="legend" id="legend"></div>
-    <p class="note">Your own line needs daily stock prices, so your portfolio is the pink dot at today's value.</p>
+    <p class="note" id="chartNote">Your own line appears once the daily price history has loaded; until then your portfolio is the pink dot at today's value.</p>
   </div>
   </div>
   <div id="masterBox" hidden>
@@ -270,6 +271,24 @@ dialog::backdrop{background:#1b1f3b66}
   </form>
   <div class="scroll" style="margin-top:12px"><table class="stack" id="xchTable"></table></div>
   <p class="note">Rates checked on 21 Dec 2026 from each broker's pricing page. Statutory: STT 0.1% on delivery buy and sell (intraday 0.025% on sell), exchange transaction NSE 0.00307% / BSE 0.00375%, SEBI ₹10 per crore, stamp duty 0.015% on delivery buys (intraday 0.003%), GST 18% on brokerage + exchange + SEBI charges. A stock bought and sold on the same day counts as intraday. DP charge is applied once per stock per day you sell from your demat.</p>
+</section>
+
+<!-- DAILY REPORT -->
+<section id="daily">
+  <h2>Daily report</h2>
+  <p class="sub">Day-by-day mark-to-market of your open positions, with booked P&amp;L and assets, from NSE closing prices.</p>
+  <p class="note" id="dlStatus"></p>
+  <div class="kpis" id="dlKpis"></div>
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><h3 style="margin:0">M2M over time</h3>
+      <div class="seg" id="dlRange"><button data-r="90">3M</button><button data-r="365">1Y</button><button data-r="0">All</button></div></div>
+    <svg id="dlChart" class="chart" role="img" aria-label="Unrealised and total profit over time"></svg>
+    <div class="legend"><span><i style="background:#059669;height:10px"></i>M2M (unrealised)</span><span><i style="background:#4f46e5"></i>Total P&amp;L (booked + M2M)</span></div>
+  </div>
+  <h3>Day by day</h3>
+  <div class="scroll"><table class="stack" id="dlTable"></table></div>
+  <div class="row" style="margin-top:12px"><button class="btn alt" id="dlMore" hidden>Show more days</button></div>
+  <p class="note">Closing prices come from NSE's daily bhavcopy, saved in this site's <code>history</code> folder and updated each weekday evening. They are as traded, not adjusted: if a stock you hold had a split or bonus, enter it as a trade so the quantity matches. Stocks without NSE history (BSE-only, or renamed since) use the last known price.</p>
 </section>
 
 <!-- DIARY -->
@@ -555,11 +574,11 @@ function compute(port){
   const lastPrice={};for(const t of tr)lastPrice[t.sym]=+t.price;
   const holds=Object.entries(lots).filter(([,L])=>L.reduce((s,l)=>s+l.qty,0)>1e-9).map(([sym,L])=>{
     const qty=L.reduce((s,l)=>s+l.qty,0),inv=L.reduce((s,l)=>s+l.qty*l.unit,0),pr=S.prices[sym];
-    const ltp=pr?.p??lastPrice[sym],val=qty*ltp,first=L[0].date,avg=inv/qty;
+    const hl=pr?null:histLast(sym),ltp=pr?.p??hl?.[1]??lastPrice[sym],val=qty*ltp,first=L[0].date,avg=inv/qty;
     const dc=pr?.c!=null&&isFinite(pr.c)&&pr.d===today()?pr.c:null,day=dc==null?null:val-val/(1+dc);
     const ref=[...L].reverse().find(l=>l.sl!=null||l.tgt!=null)||L[L.length-1],sl=ref.sl,tgt=ref.tgt;
     const risk=sl==null?null:Math.max(0,avg-sl)*qty,curR=sl!=null&&avg>sl?(ltp-avg)/(avg-sl):null,rr=sl!=null&&tgt!=null&&avg>sl?(tgt-avg)/(avg-sl):null;
-    return{sym,qty,inv,avg,ltp,stale:!pr,priceDate:pr?.d,priceTime:pr?.t,src:pr?.src,dc,day,val,pnl:val-inv,ret:(val-inv)/inv,first,sl,tgt,tid:ref.tid,risk,curR,rr};
+    return{sym,qty,inv,avg,ltp,stale:!pr&&!hl,priceDate:pr?.d??hl?.[0],priceTime:pr?.t,src:pr?.src??(hl?'NSE close':undefined),dc,day,val,pnl:val-inv,ret:(val-inv)/inv,first,sl,tgt,tid:ref.tid,risk,curR,rr};
   });
   const value=holds.reduce((s,h)=>s+h.val,0),invested=holds.reduce((s,h)=>s+h.inv,0);
   const realised=closed.reduce((s,c)=>s+c.pnl,0),realisedGross=closed.reduce((s,c)=>s+c.gross,0);
@@ -599,7 +618,7 @@ function render(){
   C=compute();
   $('sampleBanner').hidden=!S.sample;
   $('pfSel').innerHTML=S.ports.map(p=>`<option value="${esc(p.id)}" ${p.id===S.cur?'selected':''}>${esc(p.name)}</option>`).join('')+'<option value="__manage">Manage portfolios…</option>';
-  renderDash();renderPos();renderTrades();renderFunds();renderCharges();renderDiary();renderStats();renderSettings();renderSync();
+  renderDash();renderPos();renderTrades();renderFunds();renderCharges();renderDiary();renderStats();renderSettings();renderSync();DL=null;renderDaily();
   $('setupList').innerHTML=[...new Set(P().trades.map(t=>t.setup).filter(Boolean))].map(s=>`<option value="${esc(s)}">`).join('');
 }
 function renderMarkets(){
@@ -669,14 +688,17 @@ function drawChart(){
     while(fi<F.length&&F[fi].date<=dt){const f=F[fi];net+=-f.amt;bs.forEach((b,i)=>units[i]+=-f.amt/navOn(b.v,f.date).nav);fi++}
     series[0].vals.push(net);bs.forEach((b,i)=>series[i+1].vals.push(units[i]*navOn(b.v,dt).nav));
   }
+  const DR=DL&&DL.port===S.cur&&DL.rows.length?DL.rows:null;
+  if(DR){let j=0;const v=[];for(const dt of D){while(j+1<DR.length&&DR[j+1].d<=dt)j++;const r=DR[j];v.push(r.d>dt?0:C.useDep?(r.assets??r.value):r.value)}v[v.length-1]=C.term;series.push({name:'Your portfolio',color:'#e11d74',w:2.6,vals:v})}
   const all=series.flatMap(s=>s.vals).concat(C.term),TK=ticks(Math.min(0,...all),Math.max(...all)),ymin=TK[0],ymax=TK[TK.length-1];
   const t0=toDate(start).getTime(),t1=Math.max(t0+864e5,toDate(end).getTime());
   const X=dt=>P0.l+(toDate(dt).getTime()-t0)/(t1-t0)*(W-P0.l-P0.r),Y=v=>P0.t+(1-(v-ymin)/(ymax-ymin||1))*(H-P0.t-P0.b);
   let g='';for(const v of TK){const y=Y(v);g+=`<line x1="${P0.l}" x2="${W-P0.r}" y1="${y}" y2="${y}" stroke="#e2e5f1"/><text x="${P0.l-8}" y="${y+4}" text-anchor="end" fill="#5d6485" font-size="12">${esc(cmp(v))}</text>`}
   const y0=+start.slice(0,4),y1=+end.slice(0,4);for(let y=y0+1;y<=y1;y++){const x=X(y+'-01-01');if(x>P0.l+30&&x<W-P0.r-20)g+=`<text x="${x}" y="${H-8}" text-anchor="middle" fill="#5d6485" font-size="12">${y}</text><line x1="${x}" x2="${x}" y1="${P0.t}" y2="${H-P0.b}" stroke="#d5d9ea" stroke-dasharray="2 4"/>`}
-  const lines=series.map(s=>`<polyline fill="none" stroke="${s.color}" stroke-width="2" ${s.dash?'stroke-dasharray="5 4"':''} points="${D.map((dt,i)=>X(dt).toFixed(1)+','+Y(s.vals[i]).toFixed(1)).join(' ')}"/>`).join('');
+  const lines=series.map(s=>`<polyline fill="none" stroke="${s.color}" stroke-width="${s.w||2}" ${s.dash?'stroke-dasharray="5 4"':''} points="${D.map((dt,i)=>X(dt).toFixed(1)+','+Y(s.vals[i]).toFixed(1)).join(' ')}"/>`).join('');
+  $('chartNote').hidden=!!DR;
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g+lines+`<circle cx="${X(end)}" cy="${Y(C.term)}" r="6" fill="#e11d74" stroke="#fff" stroke-width="2"/>`;
-  $('legend').innerHTML=`<span><i style="background:#e11d74;height:10px;width:10px;border-radius:50%"></i>Your portfolio today</span>`+series.map(s=>`<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join('');
+  $('legend').innerHTML=(DR?'':`<span><i style="background:#e11d74;height:10px;width:10px;border-radius:50%"></i>Your portfolio today</span>`)+series.map(s=>`<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join('');
 }
 function renderPos(){
   const tot=C.value||1,assets=C.assets||1,H=[...C.holds];
@@ -688,7 +710,7 @@ function renderPos(){
     ['Active risk',cmp(C.risk),C.risk?'down':'',`${pp(C.risk/assets,2)} of ${C.hasFunds?'assets':'value'} · ${H.filter(h=>h.sl==null).length} without SL`],
     ['Open positions',H.length,'',`${win} winning, ${H.length-win} losing`]]);
   [...$('viewSeg').children].forEach(x=>x.classList.toggle('on',x.dataset.v===S.view));
-  const priceNote=h=>h.stale?'last trade price':(h.src==='sheet'?'sheet · ':'manual · ')+esc(h.priceDate===today()&&h.priceTime?h.priceTime:fmtS(h.priceDate));
+  const priceNote=h=>h.stale?'last trade price':(h.src==='sheet'?'sheet · ':h.src==='NSE close'?'NSE close · ':'manual · ')+esc(h.priceDate===today()&&h.priceTime?h.priceTime:fmtS(h.priceDate));
   const riskTxt=h=>h.sl==null?'<span class="mute">No SL</span>':h.risk?`<span class="down">${pp(h.risk/assets,2)}</span>`:'<span class="up">In profit</span>';
   if(!H.length){$('posBox').innerHTML='<p class="mute">No open positions.</p>';return}
   if(S.view==='cards'){
@@ -940,10 +962,93 @@ $('f_sym').addEventListener('keydown',e=>{const open=!$('symSug').hidden;
   else if(e.key==='Enter'&&open&&acSel>=0){e.preventDefault();acPick(acList[acSel][2])}else if(e.key==='Escape'){$('symSug').hidden=true}});
 $('symSug').addEventListener('mousedown',e=>{const li=e.target.closest('li');if(li){e.preventDefault();acPick(li.dataset.s)}});
 
+
+// ---------- daily report (NSE closing-price history) ----------
+const HIST={meta:null,files:new Map(),err:''};
+function histLast(sym){let best=null;for(const[k,m]of HIST.files)if(k.endsWith('/'+sym)&&m.size){const e=[...m].pop();if(!best||e[0]>best[0])best=e}return best}let histLoading=null,DL=null,dlRows=60,dlRange=365;
+async function histFile(sym,year){const k=year+'/'+sym;if(HIST.files.has(k))return HIST.files.get(k);
+  let m=new Map();try{const r=await fetch('history/'+year+'/'+encodeURIComponent(sym)+'.csv');if(r.ok){for(const l of (await r.text()).split('\n')){const i=l.indexOf(',');if(i>0)m.set(l.slice(0,i),+l.slice(i+1))}}}catch(e){}
+  HIST.files.set(k,m);return m}
+async function loadHistory(port){
+  const syms=[...new Set(port.trades.map(t=>t.sym))];if(!syms.length)return;
+  if(!HIST.meta){try{const r=await fetch('history/meta.json',{cache:'no-cache'});if(!r.ok)throw 0;HIST.meta=await r.json()}catch(e){HIST.err=location.protocol==='file:'?'The daily report needs price history from your website: open the app from its GitHub Pages link.':'Price history is not available yet on this site.';return}}
+  const first=port.trades.reduce((a,t)=>t.date<a?t.date:a,'9999'),y0=Math.max(+first.slice(0,4),+HIST.meta.from.slice(0,4)),y1=+HIST.meta.last.slice(0,4);
+  const jobs=[];for(const s of syms)for(let y=y0;y<=y1;y++)if(!HIST.files.has(y+'/'+s))jobs.push([s,y]);
+  let done=0;const step=async()=>{while(jobs.length){const[s,y]=jobs.shift();await histFile(s,y);done++;if(done%10===0)$('dlStatus').textContent=`Loading price history… ${done} files`}};
+  await Promise.all(Array.from({length:8},step));
+}
+function ensureHistory(){const port=P(),key=port.id+':'+port.trades.length;if(histLoading&&histLoading.key===key)return;
+  histLoading={key};$('dlStatus').textContent='Loading price history…';loadHistory(port).then(()=>render())}
+function computeDaily(port){
+  if(!HIST.meta)return null;
+  const tr=[...port.trades].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.side==='BUY'?-1:1));if(!tr.length)return null;
+  const syms=[...new Set(tr.map(t=>t.sym))],first=tr[0].date,T=today();
+  const px=s=>{const out=[];for(const[k,m]of HIST.files)if(k.endsWith('/'+s))for(const e of m)out.push(e);return out.sort((a,b)=>a[0]<b[0]?-1:1)};
+  const series=Object.fromEntries(syms.map(s=>[s,px(s)])),noHist=syms.filter(s=>!series[s].length);
+  const dset=new Set();for(const s of syms)for(const[d]of series[s])if(d>=first)dset.add(d);
+  for(const t of tr)dset.add(t.date);
+  const live=Object.values(S.prices).some(p=>p.d===T);if(live&&T>HIST.meta.last)dset.add(T);
+  const D=[...dset].filter(d=>d<=T).sort();
+  const funds=[...port.funds].sort((a,b)=>a.date<b.date?-1:1),xch=[...port.xch].sort((a,b)=>a.date<b.date?-1:1),hasFunds=funds.length>0;
+  const lots={},idx=Object.fromEntries(syms.map(s=>[s,0])),last={};let ti=0,fi=0,xi=0,booked=0,cash=0,xc=0,prev=null;const rows=[];
+  for(const d of D){
+    while(fi<funds.length&&funds[fi].date<=d){const f=funds[fi++];cash+=f.type==='dep'?+f.amt:-f.amt}
+    while(xi<xch.length&&xch[xi].date<=d){const x=xch[xi++];cash-=+x.amt;xc+=+x.amt}
+    let flow=0;
+    while(ti<tr.length&&tr[ti].date<=d){const t=tr[ti++],q=+t.qty,c=C.tchg[t.id]?.c??0,v=q*t.price;last[t.sym]??=+t.price;
+      if(t.side==='BUY'){cash-=v+c;flow+=v+c;(lots[t.sym]??=[]).push({qty:q,unit:(v+c)/q})}
+      else{cash+=v-c;flow-=v-c;let need=q,cost=0;const L=lots[t.sym]??=[];while(need>1e-9&&L.length){const l=L[0],k=Math.min(need,l.qty);cost+=k*l.unit;l.qty-=k;need-=k;if(l.qty<=1e-9)L.shift()}booked+=(v-c)*((q-need)/q)-cost}
+      if(!(t.sym in last)||!series[t.sym].length)last[t.sym]=+t.price}
+    let value=0,cost=0,open=0;
+    for(const s of syms){const ser=series[s];while(idx[s]<ser.length&&ser[idx[s]][0]<=d)last[s]=ser[idx[s]++][1];
+      const L=lots[s];if(!L||!L.length)continue;const q=L.reduce((a,l)=>a+l.qty,0);if(q<=1e-9)continue;
+      let p=last[s];if(d===T&&S.prices[s]?.d===T)p=S.prices[s].p;
+      value+=q*p;cost+=L.reduce((a,l)=>a+l.qty*l.unit,0);open++}
+    const m2m=value-cost,total=booked+m2m-xc,assets=hasFunds?cash+value:null;
+    const up=prev?total-prev.total:null,base=prev?(hasFunds?prev.assets:prev.value):null;
+    rows.push({d,value,cost,m2m,booked,total,assets,cash,open,up,upPct:base?up/base:null,flow});prev=rows[rows.length-1];
+  }
+  return{rows,noHist,hasFunds,last:HIST.meta.last};
+}
+function renderDaily(){
+  if(!$('daily').classList.contains('on')&&!$('dash').classList.contains('on'))return;
+  ensureHistory();
+  if(HIST.err){$('dlStatus').textContent=HIST.err;return}
+  if(!DL||DL.port!==S.cur||DL.n!==P().trades.length){const r=computeDaily(P());DL=r?{...r,port:S.cur,n:P().trades.length}:null}
+  if(!DL||!DL.rows.length){$('dlStatus').textContent=HIST.meta?'Add trades to see the daily report.':$('dlStatus').textContent;$('dlTable').innerHTML='';$('dlKpis').innerHTML='';$('dlChart').innerHTML='';return}
+  const R=DL.rows,L=R[R.length-1],ups=R.filter(r=>r.up!=null&&r.open),best=ups.reduce((a,r)=>!a||r.up>a.up?r:a,null),worst=ups.reduce((a,r)=>!a||r.up<a.up?r:a,null);
+  let peak=-Infinity,dd=0;for(const r of R){peak=Math.max(peak,r.total);dd=Math.min(dd,r.total-peak)}
+  $('dlStatus').innerHTML=`Closing prices up to ${esc(fmtD(DL.last))}${L.d>DL.last?' plus today\'s live prices':''}.`+(DL.noHist.length?` <span class="down">No NSE history for ${DL.noHist.map(esc).join(', ')}: using trade prices.</span>`:'');
+  $('dlKpis').innerHTML=kpiHtml([['M2M now',cmp(L.m2m),cls(L.m2m),pp(L.cost?L.m2m/L.cost:null)+' of exposure'],['Last day',cmp(L.up),cls(L.up),pct(L.upPct,2)+' · '+fmtD(L.d)],['Best day',best?cmp(best.up):'—','up',best?fmtD(best.d):''],['Worst day',worst?cmp(worst.up):'—','down',worst?fmtD(worst.d):''],['Max drawdown',dd?cmp(dd):'—','down','on total P&L'],['Up days',ups.length?Math.round(ups.filter(r=>r.up>0).length/ups.length*100)+'%':'—','',`of ${ups.length} days with positions`]]);
+  [...$('dlRange').children].forEach(b=>b.classList.toggle('on',+b.dataset.r===dlRange));
+  drawDaily();
+  const show=[...R].reverse().slice(0,dlRows);
+  $('dlTable').innerHTML=`<thead><tr><th>Date</th><th>Up / down</th><th>%</th><th>Exposure</th>${DL.hasFunds?'<th>% of assets</th>':''}<th>Current value</th><th>M2M</th><th>M2M %</th><th>Booked P&amp;L</th>${DL.hasFunds?'<th>Assets</th>':''}</tr></thead><tbody>`+
+    show.map(r=>`<tr><td>${esc(fmtD(r.d))}${r.flow?` <small class="mute" title="You traded this day">•</small>`:''}</td><td class="${cls(r.up)}">${r.up==null?'—':(r.up>0?'↑ ':r.up<0?'↓ ':'')+inr(r.up)}</td><td class="${cls(r.up)}">${pct(r.upPct,2)}</td><td>${inr(r.cost)}</td>${DL.hasFunds?`<td>${pp(r.assets?r.value/r.assets:null)}</td>`:''}<td>${inr(r.value)}</td><td class="${cls(r.m2m)}">${inr(r.m2m)}</td><td class="${cls(r.m2m)}">${pct(r.cost?r.m2m/r.cost:null,2)}</td><td class="${cls(r.booked)}">${inr(r.booked)}</td>${DL.hasFunds?`<td>${inr(r.assets)}</td>`:''}</tr>`).join('')+'</tbody>';
+  $('dlMore').hidden=R.length<=dlRows;
+}
+function drawDaily(){
+  const svg=$('dlChart');if(!svg.clientWidth||!DL)return;const W=svg.clientWidth,H=svg.clientHeight||300,P0={l:64,r:12,t:12,b:28};
+  let R=DL.rows;if(dlRange){const c=toDate(R[R.length-1].d);c.setDate(c.getDate()-dlRange);const cs=ymd(c);const f=R.filter(r=>r.d>=cs);if(f.length>1)R=f}if(R.length<2){svg.innerHTML='';return}
+  const vals=R.flatMap(r=>[r.m2m,r.total]),TK=ticks(Math.min(0,...vals),Math.max(0,...vals)),lo=TK[0],hi=TK[TK.length-1];
+  const t0=toDate(R[0].d).getTime(),t1=toDate(R[R.length-1].d).getTime(),X=d=>P0.l+(toDate(d).getTime()-t0)/(t1-t0||1)*(W-P0.l-P0.r),Y=v=>P0.t+(hi-v)/(hi-lo||1)*(H-P0.t-P0.b);
+  let g='';for(const v of TK){const y=Y(v);g+=`<line x1="${P0.l}" x2="${W-P0.r}" y1="${y}" y2="${y}" stroke="${v===0?'#8a90ad':'#e2e5f1'}"/><text x="${P0.l-8}" y="${y+4}" text-anchor="end" fill="#5d6485" font-size="12">${esc(cmp(v))}</text>`}
+  const n=Math.min(6,Math.max(2,Math.floor(W/120)));for(let i=0;i<n;i++){const r=R[Math.round(i*(R.length-1)/(n-1))],x=X(r.d);g+=`<text x="${x}" y="${H-8}" text-anchor="${i===0?'start':i===n-1?'end':'middle'}" fill="#5d6485" font-size="12">${esc(toDate(r.d).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'2-digit'}))}</text>`}
+  const pts=R.map(r=>X(r.d).toFixed(1)+','+Y(r.m2m).toFixed(1)).join(' '),z=Y(0).toFixed(1);
+  g+=`<defs><clipPath id="cAbove"><rect x="0" y="0" width="${W}" height="${z}"/></clipPath><clipPath id="cBelow"><rect x="0" y="${z}" width="${W}" height="${H}"/></clipPath></defs>`;
+  const area=`M${X(R[0].d).toFixed(1)},${z} L${pts.replace(/ /g,' L')} L${X(R[R.length-1].d).toFixed(1)},${z} Z`;
+  g+=`<path d="${area}" fill="#05966933" clip-path="url(#cAbove)"/><path d="${area}" fill="#c81e1e33" clip-path="url(#cBelow)"/>`;
+  g+=`<polyline fill="none" stroke="#059669" stroke-width="1.6" points="${pts}" clip-path="url(#cAbove)"/><polyline fill="none" stroke="#c81e1e" stroke-width="1.6" points="${pts}" clip-path="url(#cBelow)"/>`;
+  g+=`<polyline fill="none" stroke="#4f46e5" stroke-width="1.6" points="${R.map(r=>X(r.d).toFixed(1)+','+Y(r.total).toFixed(1)).join(' ')}"/>`;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g;
+}
+$('dlRange').onclick=e=>{const b=e.target.closest('button');if(!b)return;dlRange=+b.dataset.r;renderDaily()};
+$('dlMore').onclick=()=>{dlRows+=120;renderDaily()};
+
 // ---------- events ----------
-const TABS=['dash','pos','trades','funds','charges','diary','stats','set'],ALIAS={hold:'pos'};
+const TABS=['dash','pos','trades','funds','charges','daily','diary','stats','set'],ALIAS={hold:'pos'};
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;show(b.dataset.t);scrollTo(0,0)});
-function show(t){t=ALIAS[t]||t;if(!TABS.includes(t))t='dash';document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x.dataset.t===t));document.querySelectorAll('main section').forEach(s=>s.classList.toggle('on',s.id===t));if(location.hash.slice(1)!==t)history.replaceState(null,'','#'+t);if(t==='dash')drawChart();if(t==='stats')drawTradeBars(C.closed.filter(c=>c.cost>0))}
+function show(t){t=ALIAS[t]||t;if(!TABS.includes(t))t='dash';document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x.dataset.t===t));document.querySelectorAll('main section').forEach(s=>s.classList.toggle('on',s.id===t));if(location.hash.slice(1)!==t)history.replaceState(null,'','#'+t);if(t==='dash')drawChart();if(t==='stats')drawTradeBars(C.closed.filter(c=>c.cost>0));if(t==='daily'||t==='dash')renderDaily()}
 addEventListener('hashchange',()=>show(location.hash.slice(1)));
 $('pfSel').onchange=e=>{if(e.target.value==='__manage'){e.target.value=S.cur;show('set');return}S.cur=e.target.value;save();resetForm();render();toast('Showing '+P().name)};
 $('clearSample').onclick=()=>{dropSample();save();render();show('trades');toast('Sample cleared. Add your trades.')};
@@ -1016,7 +1121,7 @@ $('exportCsv').onclick=()=>download(`trades-${P().name.replace(/\W+/g,'-')}-${to
 $('exportJson').onclick=()=>download('trade-journal-backup-'+today()+'.json',JSON.stringify(S,null,1),'application/json');
 $('importJson').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const v=JSON.parse(await f.text());if(!Array.isArray(v.trades)&&!Array.isArray(v.ports))throw 0;if(await ask('Replace all current data with this backup?')){load(v);save();render();toast('Backup restored');refreshNavs(false)}}catch(err){toast('That file is not a valid backup')}e.target.value=''};
 $('wipe').onclick=async()=>{if(await ask('Delete all portfolios, trades, funds, diary and prices from this browser? Download a backup first if unsure.')){S.ports=[newPort('Main','main')];S.cur='main';S.prices={};S.sample=false;save();render();toast('All data deleted')}};
-new ResizeObserver(()=>{if(!C)return;if($('dash').classList.contains('on'))drawChart();if($('stats').classList.contains('on'))drawTradeBars(C.closed.filter(c=>c.cost>0))}).observe(document.body);
+new ResizeObserver(()=>{if(!C)return;if($('dash').classList.contains('on'))drawChart();if($('stats').classList.contains('on'))drawTradeBars(C.closed.filter(c=>c.cost>0));if($('daily').classList.contains('on'))drawDaily()}).observe(document.body);
 
 load();resetForm();diaryReset();for(const id of['fd_date','xc_date'])$(id).value=today();
 render();show(location.hash.slice(1)||'dash');refreshNavs(false);syncPrices(false);
