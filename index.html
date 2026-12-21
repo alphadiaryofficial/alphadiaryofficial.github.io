@@ -49,7 +49,7 @@ input,select,textarea{background:#fff;color:var(--ink);border:1px solid var(--li
 textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:14px}
 input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--sky);outline-offset:1px}
 label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
-.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:12px;align-items:end}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:22px 12px;align-items:end}
 .form .wide{grid-column:1/-1}
 .btn{background:var(--sky);color:#fff;border:0;border-radius:8px;padding:10px 16px;min-height:44px;font-weight:700;cursor:pointer}
 .btn.alt{background:var(--bg3);color:var(--ink)}
@@ -67,6 +67,12 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
 .legend i{display:inline-block;width:12px;height:3px;vertical-align:middle;margin-inline-end:6px}
 .ltp{width:110px;min-height:36px;padding:6px;text-align:end}
 details{margin-top:16px}summary{cursor:pointer;color:var(--sky);font-weight:600;min-height:32px}
+.ac{display:grid;gap:4px}.ac label{display:block}.acbox{position:relative}
+#symName{position:absolute;top:100%;left:2px;right:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+#symSug{position:absolute;z-index:6;top:calc(100% + 4px);left:0;right:0;min-width:min(340px,86vw);margin:0;padding:4px;list-style:none;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px #1b1f3b26;max-height:340px;overflow-y:auto}
+#symSug li{padding:8px 10px;border-radius:7px;cursor:pointer;display:flex;gap:10px;align-items:baseline;min-height:44px}
+#symSug li b{flex:none;color:var(--sky)}#symSug li span{color:var(--mute);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#symSug li.on,#symSug li:hover{background:var(--bg3)}
 #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
 #toast.show{opacity:1}
 dialog{background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:12px;max-width:min(640px,94vw);width:100%}
@@ -124,7 +130,7 @@ dialog::backdrop{background:#1b1f3b66}
   <form id="tradeForm" class="card form">
     <input type="hidden" id="f_id">
     <label>Date<input type="date" id="f_date" required></label>
-    <label>Symbol<input id="f_sym" placeholder="RELIANCE" required autocapitalize="characters" list="symList"></label>
+    <div class="ac"><label for="f_sym">Symbol</label><div class="acbox"><input id="f_sym" placeholder="Name or symbol" required autocapitalize="characters" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="symSug" aria-describedby="symName"><ul id="symSug" role="listbox" hidden></ul><small id="symName" class="mute"></small></div></div>
     <label>Side<select id="f_side"><option>BUY</option><option>SELL</option></select></label>
     <label>Quantity<input type="number" id="f_qty" min="0" step="any" required></label>
     <label>Price ₹<input type="number" id="f_price" min="0" step="any" required></label>
@@ -133,7 +139,7 @@ dialog::backdrop{background:#1b1f3b66}
     <label class="wide">Notes (why, emotions, lessons)<input id="f_notes"></label>
     <div class="row wide"><button class="btn" id="f_submit">Add trade</button><button type="button" class="btn alt" id="f_cancel" hidden>Cancel edit</button></div>
   </form>
-  <datalist id="symList"></datalist><datalist id="setupList"></datalist>
+  <datalist id="setupList"></datalist>
   <div class="row" style="margin:20px 0 8px">
     <input id="q" placeholder="Search symbol, setup or notes" style="flex:1 1 240px">
     <select id="qSide" style="width:auto"><option value="">All sides</option><option>BUY</option><option>SELL</option></select>
@@ -220,6 +226,7 @@ dialog::backdrop{background:#1b1f3b66}
 <dialog id="dlg"><p id="dlgMsg"></p><div class="row"><button class="btn pink" id="dlgOk">Yes</button><button class="btn alt" id="dlgNo">Cancel</button></div></dialog>
 <div id="toast"></div>
 
+<script src="nse-symbols.js"></script>
 <script>
 {
 const KEY='pj.state.v1', NAVKEY='pj.nav.';
@@ -372,7 +379,6 @@ function render(){
   C=compute();
   $('sampleBanner').hidden=!S.sample;
   renderDash();renderTrades();renderHold();renderStats();renderSettings();renderSync();
-  $('symList').innerHTML=[...new Set(S.trades.map(t=>t.sym))].map(s=>`<option value="${esc(s)}">`).join('');
   $('setupList').innerHTML=[...new Set(S.trades.map(t=>t.setup).filter(Boolean))].map(s=>`<option value="${esc(s)}">`).join('');
 }
 function renderDash(){
@@ -565,12 +571,44 @@ $('sheetRemove').onclick=()=>{S.sheetUrl='';S.sheetUrlRaw='';S.sheetAt=null;sync
 setInterval(()=>{if(document.visibilityState==='visible')syncPrices(false)},5*60*1000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.sheetAt&&Date.now()-S.sheetAt>60*1000)syncPrices(false)});
 
+
+// ---------- NSE symbol autocomplete ----------
+const SYMS=(()=>{const m=new Map();for(const l of String(window.NSE_SYMBOLS||'').split('\n')){const[s,n]=l.split('|');if(s)m.set(s.trim(),(n||'').trim())}return m})();
+const POP=new Set('RELIANCE HDFCBANK ICICIBANK INFY TCS BHARTIARTL ITC LT SBIN KOTAKBANK AXISBANK HINDUNILVR BAJFINANCE BAJAJFINSV BAJAJ-AUTO M&M MARUTI TITAN SUNPHARMA HCLTECH WIPRO TECHM ASIANPAINT ULTRACEMCO GRASIM NESTLEIND TATASTEEL JSWSTEEL HINDALCO COALINDIA NTPC POWERGRID ONGC ADANIENT ADANIPORTS BEL CIPLA DRREDDY APOLLOHOSP EICHERMOT HDFCLIFE SBILIFE SHRIRAMFIN TATACONSUM TRENT ETERNAL JIOFIN INDIGO MAXHEALTH TMPV TMCV TATAPOWER IRFC HAL DMART PIDILITIND DLF VEDL BPCL IOC GAIL LICI HINDZINC ADANIGREEN ADANIPOWER SIEMENS ABB HAVELLS DIVISLAB PERSISTENT COFORGE MPHASIS ZYDUSLIFE LUPIN TVSMOTOR HEROMOTOCO INDUSINDBK BANKBARODA PNB CANBK UNIONBANK IDFCFIRSTB YESBANK POLYCAB DIXON CDSL BSE MCX ANGELONE PAYTM NYKAA POLICYBZR SWIGGY IRCTC RVNL BHEL SAIL NHPC SUZLON TATACHEM TATAELXSI TATACOMM VOLTAS MARICO DABUR GODREJCP COLPAL BRITANNIA UBL VBL JUBLFOOD PAGEIND MRF'.split(' '));
+function symMatches(q){
+  q=q.trim().toLowerCase();if(!q)return[];
+  const pool=new Map(SYMS);for(const t of S.trades)if(!pool.has(t.sym))pool.set(t.sym,'');
+  const out=[];
+  for(const[s,n]of pool){const sl=s.toLowerCase(),nl=n.toLowerCase();let r;
+    if(sl===q)r=0;else if(sl.startsWith(q))r=1;else if(nl.startsWith(q))r=2;else if(nl.includes(' '+q))r=3;else if(sl.includes(q))r=4;else if(nl.includes(q))r=5;else continue;
+    const own=S.trades.some(t=>t.sym===s);out.push([r,own?0:POP.has(s)?1:2,sl.length,s,n])}
+  return out.sort((a,b)=>a[0]-b[0]||a[1]-b[1]||a[2]-b[2]||(a[3]<b[3]?-1:1)).slice(0,8).map(x=>[x[0],x[2],x[3],x[4]]);
+}
+let acSel=-1,acList=[];
+function acRender(){
+  const ul=$('symSug'),inp=$('f_sym');acList=symMatches(inp.value);acSel=acList.length?0:-1;
+  if(!acList.length||document.activeElement!==inp){ul.hidden=true;ul.innerHTML='';inp.setAttribute('aria-expanded','false');return}
+  ul.innerHTML=acList.map((m,i)=>`<li role="option" id="sug${i}" data-s="${esc(m[2])}" class="${i===acSel?'on':''}"><b>${esc(m[2])}</b><span>${esc(m[3])}</span></li>`).join('');
+  ul.hidden=false;inp.setAttribute('aria-expanded','true');inp.setAttribute('aria-activedescendant','sug0');
+}
+function acMove(d){if(!acList.length)return;acSel=(acSel+d+acList.length)%acList.length;[...$('symSug').children].forEach((li,i)=>li.classList.toggle('on',i===acSel));$('symSug').children[acSel].scrollIntoView({block:'nearest'});$('f_sym').setAttribute('aria-activedescendant','sug'+acSel)}
+function acPick(sym){$('f_sym').value=sym;$('symSug').hidden=true;$('f_sym').setAttribute('aria-expanded','false');symHint();symHint(true);$('f_side').focus()}
+function symHint(final){const v=$('f_sym').value.trim().toUpperCase(),n=SYMS.get(v);
+  $('symName').textContent=!v?'':n?n:final&&SYMS.size>500&&!S.trades.some(t=>t.sym===v)?'Not an NSE symbol: check it (BSE codes are fine)':'';}
+$('f_sym').addEventListener('input',()=>{acRender();symHint()});
+$('f_sym').addEventListener('focus',acRender);
+$('f_sym').addEventListener('blur',()=>setTimeout(()=>{symHint(true);$('symSug').hidden=true;$('f_sym').setAttribute('aria-expanded','false')},150));
+$('f_sym').addEventListener('keydown',e=>{const open=!$('symSug').hidden;
+  if(e.key==='ArrowDown'&&open){e.preventDefault();acMove(1)}else if(e.key==='ArrowUp'&&open){e.preventDefault();acMove(-1)}
+  else if(e.key==='Enter'&&open&&acSel>=0){e.preventDefault();acPick(acList[acSel][2])}else if(e.key==='Escape'){$('symSug').hidden=true}});
+$('symSug').addEventListener('mousedown',e=>{const li=e.target.closest('li');if(li){e.preventDefault();acPick(li.dataset.s)}});
+
 // ---------- events ----------
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;show(b.dataset.t)});
 function show(t){if(!$(t))t='dash';document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x.dataset.t===t));document.querySelectorAll('main section').forEach(s=>s.classList.toggle('on',s.id===t));if(location.hash.slice(1)!==t)history.replaceState(null,'','#'+t);if(t==='dash')drawChart()}
 addEventListener('hashchange',()=>show(location.hash.slice(1)));
 $('clearSample').onclick=()=>{S.trades=[];S.prices={};S.sample=false;save();render();show('trades');toast('Sample cleared. Add your trades.')};
-function resetForm(){$('tradeForm').reset();$('f_id').value='';$('f_date').value=today();$('f_chg').value=0;$('f_submit').textContent='Add trade';$('f_cancel').hidden=true}
+function resetForm(){$('tradeForm').reset();$('symName').textContent='';$('f_id').value='';$('f_date').value=today();$('f_chg').value=0;$('f_submit').textContent='Add trade';$('f_cancel').hidden=true}
 $('f_cancel').onclick=resetForm;
 $('tradeForm').addEventListener('submit',e=>{e.preventDefault();
   const t={id:$('f_id').value||uid(),date:$('f_date').value,sym:$('f_sym').value.trim().toUpperCase(),side:$('f_side').value,qty:+$('f_qty').value,price:+$('f_price').value,chg:+$('f_chg').value||0,setup:$('f_setup').value.trim(),notes:$('f_notes').value.trim()};
@@ -579,7 +617,7 @@ $('tradeForm').addEventListener('submit',e=>{e.preventDefault();
   const i=S.trades.findIndex(x=>x.id===t.id);if(i>=0)S.trades[i]=t;else S.trades.push(t);
   save();render();toast(i>=0?'Trade updated':'Trade added');resetForm()});
 $('tradeTable').addEventListener('click',async e=>{const ed=e.target.closest('[data-edit]'),del=e.target.closest('[data-del]');
-  if(ed){const t=S.trades.find(x=>x.id===ed.dataset.edit);if(!t)return;$('f_id').value=t.id;$('f_date').value=t.date;$('f_sym').value=t.sym;$('f_side').value=t.side;$('f_qty').value=t.qty;$('f_price').value=t.price;$('f_chg').value=t.chg||0;$('f_setup').value=t.setup||'';$('f_notes').value=t.notes||'';$('f_submit').textContent='Save changes';$('f_cancel').hidden=false;$('tradeForm').scrollIntoView({behavior:'smooth'})}
+  if(ed){const t=S.trades.find(x=>x.id===ed.dataset.edit);if(!t)return;$('f_id').value=t.id;$('f_date').value=t.date;$('f_sym').value=t.sym;$('f_side').value=t.side;$('f_qty').value=t.qty;$('f_price').value=t.price;$('f_chg').value=t.chg||0;$('f_setup').value=t.setup||'';$('f_notes').value=t.notes||'';symHint();$('f_submit').textContent='Save changes';$('f_cancel').hidden=false;$('tradeForm').scrollIntoView({behavior:'smooth'})}
   if(del){const t=S.trades.find(x=>x.id===del.dataset.del);if(t&&await ask(`Delete ${t.side} ${t.qty} ${t.sym} on ${t.date}?`)){S.trades=S.trades.filter(x=>x!==t);save();render()}}});
 $('q').addEventListener('input',renderTrades);$('qSide').addEventListener('change',renderTrades);
 $('holdTable').addEventListener('change',e=>{const i=e.target.closest('[data-ltp]');if(!i)return;const v=+i.value;if(v>0){S.prices[i.dataset.ltp]={p:v,d:today(),t:nowTime(),src:'manual'};save();render();toast('Price updated')}});
