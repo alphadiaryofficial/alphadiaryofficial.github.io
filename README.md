@@ -1,16 +1,19 @@
 # Trade journal
 
-A single-file web app (`index.html`) for journaling stock trades and comparing your portfolio against:
-Nifty 50, Nifty 500, Nifty Smallcap 250, Parag Parikh Flexi Cap and HDFC Flexi Cap (plus any mutual fund you add).
+A single-page web app (`index.html`) for journaling Indian stock trades. Open it in a browser, or host it on GitHub Pages. Data stays in the browser; use **Settings → Download full backup** to keep a copy.
 
-## Use it
-Open `index.html` in a browser (double-click it, or host it on GitHub Pages / Netlify). Data is saved in that browser's local storage; use **Download full backup** to keep a copy or move devices.
+## Sections
+- **Dashboard** – total assets, exposure, P&L, active risk, XIRR, and comparison with Nifty 50, Nifty 500, Nifty Smallcap 250, Parag Parikh Flexi Cap and HDFC Flexi Cap. Compare using your deposits & withdrawals (like a fund) or your buys & sells. With several portfolios, a combined table.
+- **Positions** – cards or table with live prices, stop loss, target, risk as % of assets, current R and reward:risk.
+- **Trades** – add/edit with NSE symbol autocomplete; charges are worked out automatically from your broker unless you type them.
+- **Funds** – deposits and withdrawals → cash, total assets, exposure.
+- **Charges** – per-trade brokerage, STT, exchange, SEBI, stamp duty, GST and DP charges for Zerodha, Dhan, Fyers, Groww, Angel One or custom rates; what your trades would cost at each broker; other charges (AMC, MTF interest…).
+- **Diary** – daily entries with mood, market sentiment, Nifty %, lessons; calendar view.
+- **Analytics** – win rate, profit factor, expectancy, max drawdown, trade-by-trade P&L, by month and by setup.
+- **Settings** – portfolios, Google Sheet price sync, benchmarks, CSV import, backup.
 
-## How the comparison works
-- Every BUY invests the same rupees in each benchmark on that date; every SELL withdraws the same rupees.
-- Your XIRR and each benchmark's XIRR are computed from those identical cash flows, so they are directly comparable.
-- Benchmark NAVs come from https://api.mfapi.in (AMFI data). Indices use a direct-growth index fund as proxy, which includes a small expense ratio.
-
-## Moving from Google Sheets
-Benchmarks & data → Import: paste rows with a header (Date, Symbol, Type, Qty, Price, optional Charges, Setup, Notes).
-For current prices, keep `=GOOGLEFINANCE("NSE:"&A2,"price")` in your sheet and paste `SYMBOL,PRICE` lines into Holdings → Paste prices.
+## Data sources
+- Benchmarks: https://api.mfapi.in (AMFI NAVs; indices via index funds).
+- Live prices and indices: your published Google Sheet (`live-prices-sheet.xlsx` template, built by `tools/make-price-sheet.py`).
+- NSE symbol list: `nse-symbols.js`, rebuilt by `tools/update-nse-symbols.py`.
+- Broker rates: each broker's pricing page, checked 21 Dec 2026 (see the `BROKERS` table in `index.html`).
