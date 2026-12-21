@@ -61,7 +61,7 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
 .btn.sm{min-height:36px;padding:6px 10px;font-size:14px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .seg{display:inline-flex;background:var(--bg3);border-radius:9px;padding:3px}.seg button{border:0;background:none;padding:6px 12px;border-radius:7px;font-weight:600;color:var(--mute);cursor:pointer;min-height:36px}.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px #1b1f3b22}
-.pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:13px;font-weight:700}
+.pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:13px;font-weight:700}.pill.imp{background:#fef3c7;color:#92400e}
 .pill.BUY,.pill.dep{background:#d7f5e6;color:#047857}.pill.SELL,.pill.wd{background:#ffe0e8;color:#be123c}.pill.oth{background:#fff1d6;color:#9a5b00}
 .note{font-size:14px;color:var(--mute)}
 .banner{background:linear-gradient(90deg,#e11d74,#f97316);color:#fff;padding:10px 16px;border-radius:10px;margin-top:16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
@@ -297,10 +297,19 @@ dialog::backdrop{background:#1b1f3b66}
     <svg id="dlChart" class="chart" role="img" aria-label="Unrealised and total profit over time"></svg>
     <div class="legend"><span><i style="background:#059669;height:10px"></i>M2M (unrealised)</span><span><i style="background:#4f46e5"></i>Total P&amp;L (booked + M2M)</span></div>
   </div>
-  <h3>Day by day</h3>
+  <div class="row" style="justify-content:space-between;margin:24px 0 8px"><h3 style="margin:0">Day by day</h3>
+    <div class="row"><button class="btn alt sm" id="dlExport">Download CSV</button><button class="btn alt sm" id="dlImportOpen">Import CSV</button></div></div>
+  <div class="card" id="dlImportBox" style="margin-bottom:16px" hidden>
+    <h3 style="margin-top:0">Import daily figures</h3>
+    <p class="note">Use this for days the app can't work out itself, such as your Google Sheet's history from before 2023, or to load a CSV you downloaded here. Columns are matched by name; you need <b>Date</b> and at least one of <b>Current value</b>, <b>Exposure</b> (cost of open positions), <b>M2M</b>, <b>Booked P&amp;L</b>, <b>Total P&amp;L</b>, <b>Cash</b> or <b>Assets</b>. Amounts can include ₹ and commas; dates can be 21-12-2026, 2026-12-21 or 21 Dec 2026.</p>
+    <label>CSV file <input type="file" id="dlFile" accept=".csv,.tsv,.txt,text/csv"></label>
+    <details style="margin-top:8px"><summary>Or paste the rows</summary><textarea id="dlPaste" rows="5" placeholder="Date,Current value,Exposure,M2M,Booked P&amp;L,Assets&#10;02-01-2023,150000,140000,10000,0,210000"></textarea></details>
+    <label class="row" style="color:var(--ink);gap:8px;margin-top:10px;flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" id="dlOverride" style="width:auto;min-height:0;margin-top:4px"> Use imported figures on days the app also has, instead of its own</label>
+    <div class="row" style="margin-top:12px"><button class="btn" id="dlImport">Import</button><button class="btn alt" id="dlImportClear" hidden>Remove imported days</button><span class="note" id="dlImpNote" style="margin:0"></span></div>
+  </div>
   <div class="scroll"><table class="stack" id="dlTable"></table></div>
   <div class="row" style="margin-top:12px"><button class="btn alt" id="dlMore" hidden>Show more days</button></div>
-  <p class="note">Closing prices come from NSE's daily bhavcopy, saved in this site's <code>history</code> folder and updated each weekday evening. They are as traded, not adjusted: if a stock you hold had a split or bonus, enter it as a trade so the quantity matches. Stocks without NSE history (BSE-only, or renamed since) use the last known price.</p>
+  <p class="note">Closing prices come from NSE's daily bhavcopy, saved in this site's <code>history</code> folder and updated each weekday evening. Splits and bonuses are applied on their ex-date (see Positions). Stocks without NSE history (BSE-only, or renamed since) use the last known price. Days marked <span class="pill imp" style="font-size:11px">imported</span> come from a CSV you loaded.</p>
 </section>
 
 <!-- DIARY -->
@@ -1096,7 +1105,45 @@ async function loadHistory(port){
 }
 function ensureHistory(){const port=P(),key=port.id+':'+port.trades.length;if(histLoading&&histLoading.key===key)return;
   histLoading={key};$('dlStatus').textContent='Loading price history…';loadHistory(port).then(()=>render())}
-function dl(){if(!HIST.meta)return null;if(!DL||DL.port!==S.cur||DL.n!==P().trades.length){const r=computeDaily(P());DL=r?{...r,port:S.cur,n:P().trades.length}:null}return DL}
+function dl(){const port=P(),imp=port.dlImp||[];if(!HIST.meta&&!imp.length)return null;
+  if(!DL||DL.port!==S.cur||DL.n!==port.trades.length){const r=(HIST.meta&&computeDaily(port))||{rows:[],noHist:[],hasFunds:port.funds.length>0,last:HIST.meta?.last};
+    r.rows=mergeImported(r.rows,imp,!!port.dlImpOver,r.hasFunds);r.hasFunds=r.hasFunds||r.rows.some(x=>x.imp&&x.assets!=null);DL=r.rows.length?{...r,port:S.cur,n:port.trades.length}:null}return DL}
+// Imported days fill gaps (or replace the app's figures if chosen); day-on-day change is then worked out again.
+function mergeImported(rows,imp,over,hasFunds){
+  if(!imp.length)return rows;const by=new Map(rows.map(r=>[r.d,r]));
+  for(const x of imp){const a=by.get(x.d);if(a&&!over)continue;const r={...(a||{d:x.d,flow:0,open:null,up:null,upPct:null}),imp:true};
+    for(const k of['value','cost','m2m','booked','total','cash','assets'])if(x[k]!=null)r[k]=x[k];else if(!a)r[k]=null;
+    if(r.m2m==null&&r.value!=null&&r.cost!=null)r.m2m=r.value-r.cost;
+    if(r.cost==null&&r.value!=null&&r.m2m!=null)r.cost=r.value-r.m2m;
+    if(r.total==null&&r.m2m!=null&&r.booked!=null)r.total=r.booked+r.m2m;
+    if(r.value==null&&r.assets!=null&&r.cash!=null)r.value=r.assets-r.cash;
+    by.set(x.d,r)}
+  const out=[...by.values()].sort((a,b)=>a.d<b.d?-1:1);let prev=null;
+  // a change is only shown between two days from the same source: your figures and the app's may be worked out differently
+  for(const r of out){if(!prev||!!r.imp!==!!prev.imp){if(prev||r.imp){r.up=null;r.upPct=null}}else if(r.imp){r.up=r.total!=null&&prev.total!=null?r.total-prev.total:null;const base=hasFunds?prev.assets:prev.value;r.upPct=r.up!=null&&base?r.up/base:null}prev=r}
+  return out}
+const DL_COLS=[['Date',r=>r.d],['Up / down',r=>r.up],['Day %',r=>r.upPct==null?null:r.upPct*100],['Exposure',r=>r.cost],['Current value',r=>r.value],['M2M',r=>r.m2m],['M2M %',r=>r.cost&&r.m2m!=null?r.m2m/r.cost*100:null],['Booked P&L',r=>r.booked],['Total P&L',r=>r.total],['Cash',r=>r.cash],['Assets',r=>r.assets],['Open positions',r=>r.open],['Source',r=>r.imp?'imported':'app']];
+function exportDaily(){const D=dl();if(!D||!D.rows.length)return toast('No daily figures to download yet');
+  const f=v=>v==null||v===''?'':typeof v==='number'?String(Math.round(v*100)/100):csvCell(v);
+  const txt=[DL_COLS.map(c=>csvCell(c[0])).join(','),...D.rows.map(r=>DL_COLS.map(c=>f(c[1](r))).join(','))].join('\n')+'\n';
+  download(`daily-report-${P().name.replace(/[^\w-]+/g,'-')}-${today()}.csv`,txt,'text/csv');toast(`Downloaded ${D.rows.length} days`)}
+function importDaily(txt){
+  const rows=parseCSV(txt);if(rows.length<2)return toast('Need a header row and at least one day');
+  const h=rows[0].map(x=>x.trim().toLowerCase().replace(/\s+/g,' ')),find=(...names)=>{for(const exact of[true,false])for(const n of names){const i=h.findIndex(x=>!x.includes('%')&&(exact?x===n:x.includes(n)));if(i>=0)return i}return -1};
+  const ci={d:find('date','day'),value:find('current value','market value','holding value','holdings value','value'),cost:find('exposure','invested','cost','buy value'),m2m:find('m2m','unrealised','unrealized','mtm'),booked:find('booked','realised','realized'),total:find('total p&l','total pnl','total profit','net p&l','total'),cash:find('cash','balance','available'),assets:find('assets','net worth','account value','portfolio value')};
+  if(ci.d<0)return toast('Could not find a Date column');
+  if(Object.entries(ci).every(([k,i])=>k==='d'||i<0))return toast('Could not find any value columns (Current value, M2M, Assets…)');
+  const g=(r,i)=>{if(i<0)return null;const t=String(r[i]??'').trim().replace(/[₹,\s]/g,'').replace(/^\((.*)\)$/,'-$1').replace('−','-');return t===''||!isFinite(+t)?null:+t};
+  const out=new Map();let bad=0;
+  for(const r of rows.slice(1)){const d=parseDate(r[ci.d]||'');if(!d){bad++;continue}const x={d};for(const k of['value','cost','m2m','booked','total','cash','assets'])x[k]=g(r,ci[k]);
+    if(['value','cost','m2m','booked','total','cash','assets'].every(k=>x[k]==null)){bad++;continue}out.set(d,x)}
+  if(!out.size)return toast('No valid rows found');
+  const p=P(),m=new Map((p.dlImp||[]).map(x=>[x.d,x]));for(const[d,x]of out)m.set(d,x);
+  p.dlImp=[...m.values()].sort((a,b)=>a.d<b.d?-1:1);p.dlImpOver=$('dlOverride').checked;save();DL=null;
+  $('dlPaste').value='';$('dlFile').value='';render();
+  const cover=new Set((computeDaily(p)?.rows||[]).map(r=>r.d)),fresh=[...out.keys()].filter(d=>!cover.has(d)).length;
+  toast(`Imported ${out.size} days`+(p.dlImpOver?'':` (${fresh} new, ${out.size-fresh} already worked out by the app)`)+(bad?`, skipped ${bad} rows`:''));
+}
 function computeDaily(port){
   if(!HIST.meta)return null;
   const tr=[...port.trades].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.side==='BUY'?-1:1));if(!tr.length)return null;
@@ -1133,23 +1180,25 @@ function computeDaily(port){
 function renderDaily(){
   if(!['daily','dash','stats'].some(t=>$(t).classList.contains('on')))return;
   ensureHistory();
-  if(HIST.err){$('dlStatus').textContent=HIST.err;return}
+  const nImp=(P().dlImp||[]).length;$('dlImportClear').hidden=!nImp;$('dlImpNote').textContent=nImp?`${nImp} imported days in ${P().name}.`:'';$('dlOverride').checked=!!P().dlImpOver;
+  if(HIST.err&&!nImp){$('dlStatus').textContent=HIST.err;return}
   dl();
   if(!DL||!DL.rows.length){$('dlStatus').textContent=HIST.meta?'Add trades to see the daily report.':$('dlStatus').textContent;$('dlTable').innerHTML='';$('dlKpis').innerHTML='';$('dlChart').innerHTML='';return}
-  const R=DL.rows,L=R[R.length-1],ups=R.filter(r=>r.up!=null&&r.open),best=ups.reduce((a,r)=>!a||r.up>a.up?r:a,null),worst=ups.reduce((a,r)=>!a||r.up<a.up?r:a,null);
-  let peak=-Infinity,dd=0;for(const r of R){peak=Math.max(peak,r.total);dd=Math.min(dd,r.total-peak)}
-  $('dlStatus').innerHTML=`Closing prices up to ${esc(fmtD(DL.last))}${L.d>DL.last?' plus today\'s live prices':''}.`+(DL.noHist.length?` <span class="down">No NSE history for ${DL.noHist.map(esc).join(', ')}: using trade prices.</span>`:'');
+  const R=DL.rows,L=R[R.length-1],ups=R.filter(r=>r.up!=null&&(r.open||r.imp)),best=ups.reduce((a,r)=>!a||r.up>a.up?r:a,null),worst=ups.reduce((a,r)=>!a||r.up<a.up?r:a,null);
+  let peak=-Infinity,dd=0;for(const r of R){if(r.total==null)continue;peak=Math.max(peak,r.total);dd=Math.min(dd,r.total-peak)}
+  const ni=R.filter(r=>r.imp).length;
+  $('dlStatus').innerHTML=(DL.last?`Closing prices up to ${esc(fmtD(DL.last))}${L.d>DL.last?' plus today\'s live prices':''}.`:HIST.err?esc(HIST.err):'')+(ni?` ${ni} imported day${ni>1?'s':''}.`:'')+(DL.noHist.length?` <span class="down">No NSE history for ${DL.noHist.map(esc).join(', ')}: using trade prices.</span>`:'');
   $('dlKpis').innerHTML=kpiHtml([['M2M now',cmp(L.m2m),cls(L.m2m),pp(L.cost?L.m2m/L.cost:null)+' of exposure'],['Last day',cmp(L.up),cls(L.up),pct(L.upPct,2)+' · '+fmtD(L.d)],['Best day',best?cmp(best.up):'—','up',best?fmtD(best.d):''],['Worst day',worst?cmp(worst.up):'—','down',worst?fmtD(worst.d):''],['Max drawdown',dd?cmp(dd):'—','down','on total P&L'],['Up days',ups.length?Math.round(ups.filter(r=>r.up>0).length/ups.length*100)+'%':'—','',`of ${ups.length} days with positions`]]);
   [...$('dlRange').children].forEach(b=>b.classList.toggle('on',+b.dataset.r===dlRange));
   drawDaily();
   const show=[...R].reverse().slice(0,dlRows);
   $('dlTable').innerHTML=`<thead><tr><th>Date</th><th>Up / down</th><th>%</th><th>Exposure</th>${DL.hasFunds?'<th>% of assets</th>':''}<th>Current value</th><th>M2M</th><th>M2M %</th><th>Booked P&amp;L</th>${DL.hasFunds?'<th>Assets</th>':''}</tr></thead><tbody>`+
-    show.map(r=>`<tr><td>${esc(fmtD(r.d))}${r.flow?` <small class="mute" title="You traded this day">•</small>`:''}</td><td class="${cls(r.up)}">${r.up==null?'—':(r.up>0?'↑ ':r.up<0?'↓ ':'')+inr(r.up)}</td><td class="${cls(r.up)}">${pct(r.upPct,2)}</td><td>${inr(r.cost)}</td>${DL.hasFunds?`<td>${pp(r.assets?r.value/r.assets:null)}</td>`:''}<td>${inr(r.value)}</td><td class="${cls(r.m2m)}">${inr(r.m2m)}</td><td class="${cls(r.m2m)}">${pct(r.cost?r.m2m/r.cost:null,2)}</td><td class="${cls(r.booked)}">${inr(r.booked)}</td>${DL.hasFunds?`<td>${inr(r.assets)}</td>`:''}</tr>`).join('')+'</tbody>';
+    show.map(r=>`<tr><td>${esc(fmtD(r.d))}${r.flow?` <small class="mute" title="You traded this day">•</small>`:''}${r.imp?' <span class="pill imp" style="font-size:11px">imported</span>':''}</td><td class="${cls(r.up)}">${r.up==null?'—':(r.up>0?'↑ ':r.up<0?'↓ ':'')+inr(r.up)}</td><td class="${cls(r.up)}">${pct(r.upPct,2)}</td><td>${inr(r.cost)}</td>${DL.hasFunds?`<td>${pp(r.assets?r.value/r.assets:null)}</td>`:''}<td>${inr(r.value)}</td><td class="${cls(r.m2m)}">${inr(r.m2m)}</td><td class="${cls(r.m2m)}">${pct(r.cost?r.m2m/r.cost:null,2)}</td><td class="${cls(r.booked)}">${inr(r.booked)}</td>${DL.hasFunds?`<td>${inr(r.assets)}</td>`:''}</tr>`).join('')+'</tbody>';
   $('dlMore').hidden=R.length<=dlRows;
 }
 function drawDaily(){
   const svg=$('dlChart');if(!svg.clientWidth||!DL)return;const W=svg.clientWidth,H=svg.clientHeight||300,P0={l:64,r:12,t:12,b:28};
-  let R=DL.rows;if(dlRange){const c=toDate(R[R.length-1].d);c.setDate(c.getDate()-dlRange);const cs=ymd(c);const f=R.filter(r=>r.d>=cs);if(f.length>1)R=f}if(R.length<2){svg.innerHTML='';return}
+  let R=DL.rows.filter(r=>r.m2m!=null&&r.total!=null);if(R.length<2){svg.innerHTML='';return}if(dlRange){const c=toDate(R[R.length-1].d);c.setDate(c.getDate()-dlRange);const cs=ymd(c);const f=R.filter(r=>r.d>=cs);if(f.length>1)R=f}if(R.length<2){svg.innerHTML='';return}
   const vals=R.flatMap(r=>[r.m2m,r.total]),TK=ticks(Math.min(0,...vals),Math.max(0,...vals)),lo=TK[0],hi=TK[TK.length-1];
   const t0=toDate(R[0].d).getTime(),t1=toDate(R[R.length-1].d).getTime(),X=d=>P0.l+(toDate(d).getTime()-t0)/(t1-t0||1)*(W-P0.l-P0.r),Y=v=>P0.t+(hi-v)/(hi-lo||1)*(H-P0.t-P0.b);
   let g='';for(const v of TK){const y=Y(v);g+=`<line x1="${P0.l}" x2="${W-P0.r}" y1="${y}" y2="${y}" stroke="${v===0?'#8a90ad':'#e2e5f1'}"/><text x="${P0.l-8}" y="${y+4}" text-anchor="end" fill="#5d6485" font-size="12">${esc(cmp(v))}</text>`}
@@ -1177,6 +1226,10 @@ $('rpMode').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.rpMode
 $('rpAfter').onchange=e=>{S.rpAfter=e.target.checked;save();drawChart()};
 $('rpFrom').oninput=e=>{S.rpFrom=+e.target.value;drawChart()};$('rpFrom').onchange=()=>save();
 $('legend').addEventListener('change',e=>{const c=e.target.closest('[data-rp]');if(!c)return;const h=new Set(S.rpHide||[]);c.checked?h.delete(c.dataset.rp):h.add(c.dataset.rp);S.rpHide=[...h];save();drawChart()});
+$('dlExport').onclick=exportDaily;$('dlImportOpen').onclick=()=>{$('dlImportBox').hidden=!$('dlImportBox').hidden;if(!$('dlImportBox').hidden)$('dlImportBox').scrollIntoView({block:'nearest'})};
+$('dlImport').onclick=async()=>{const f=$('dlFile').files[0];const txt=f?await f.text():$('dlPaste').value;if(!txt.trim())return toast('Choose a CSV file or paste the rows');importDaily(txt)};
+$('dlOverride').onchange=e=>{const p=P();if(!(p.dlImp||[]).length)return;p.dlImpOver=e.target.checked;save();render()};
+$('dlImportClear').onclick=()=>{const p=P();if(!confirm(`Remove ${p.dlImp.length} imported days from ${p.name}?`))return;p.dlImp=[];save();render();toast('Imported days removed')};
 $('topBy').onchange=()=>renderStats();
 $('cmpSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.cmp=b.dataset.m;save();render()};
 $('viewSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.view=b.dataset.v;save();renderPos()};
