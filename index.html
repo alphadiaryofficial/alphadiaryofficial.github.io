@@ -73,6 +73,10 @@ details{margin-top:16px}summary{cursor:pointer;color:var(--sky);font-weight:600;
 #symSug li{padding:8px 10px;border-radius:7px;cursor:pointer;display:flex;gap:10px;align-items:baseline;min-height:44px}
 #symSug li b{flex:none;color:var(--sky)}#symSug li span{color:var(--mute);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #symSug li.on,#symSug li:hover{background:var(--bg3)}
+#markets{display:flex;gap:8px;overflow-x:auto;margin:-8px 0 20px;padding-bottom:4px}
+.mk{flex:none;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-width:120px}
+.mk span{display:block;font-size:13px;color:var(--mute);white-space:nowrap}.mk b{font-size:17px}.mk small{margin-inline-start:6px;font-weight:700}
+.mk.me{border-color:var(--pink);background:#ffecf4}.mk.me span{color:var(--pink);font-weight:700}
 #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
 #toast.show{opacity:1}
 dialog{background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:12px;max-width:min(640px,94vw);width:100%}
@@ -104,6 +108,7 @@ dialog::backdrop{background:#1b1f3b66}
 <section id="dash" class="on">
   <h2 id="headline">Your portfolio</h2>
   <p class="sub" id="subline"></p>
+  <div id="markets" hidden></div>
   <div class="kpis" id="kpis"></div>
   <div class="grid2">
     <div class="card">
@@ -381,7 +386,14 @@ function render(){
   renderDash();renderTrades();renderHold();renderStats();renderSettings();renderSync();
   $('setupList').innerHTML=[...new Set(S.trades.map(t=>t.setup).filter(Boolean))].map(s=>`<option value="${esc(s)}">`).join('');
 }
+function renderMarkets(){
+  const el=$('markets'),ix=S.sheetUrl&&S.indices||[];el.hidden=!ix.length;if(!ix.length)return;
+  const stale=new Date(S.indicesAt||0).toDateString()!==new Date().toDateString();
+  const chip=(n,v,c,me)=>`<div class="mk ${me?'me':''}"><span>${esc(n)}</span><b>${v}</b>${c==null?'':`<small class="${cls(c)}">${pct(c,2)}</small>`}</div>`;
+  el.innerHTML=(C.dayPct!=null?chip('Your portfolio today',cmp(C.dayChg),C.dayPct,1):'')+ix.map(x=>chip(x.name,(+x.p).toLocaleString('en-IN',{maximumFractionDigits:2}),stale?null:x.c)).join('');
+}
 function renderDash(){
+  renderMarkets();
   const b=C.bench.filter(x=>x.xirr!=null),beat=b.filter(x=>C.px!=null&&C.px>x.xirr).length;
   $('headline').textContent=!C.tr.length?'Add your first trade to get started':C.px==null?'Your portfolio':
     b.length?`XIRR ${pct(C.px)}: beating ${beat} of ${b.length} benchmarks`:`Your XIRR is ${pct(C.px)}`;
@@ -530,19 +542,21 @@ async function syncPrices(manual){
     const txt=await r.text();
     if(/^\s*<!DOCTYPE|<html/i.test(txt))throw new Error('Got a web page, not CSV. Publish the Prices tab as "Comma-separated values (.csv)".');
     const rows=parseCSV(txt),h=(rows[0]||[]).map(x=>x.trim().toLowerCase());
-    const si=h.indexOf('symbol'),pi=h.indexOf('price'),ci=h.findIndex(x=>x.startsWith('change')),ei=h.indexOf('exchange');
+    const si=h.indexOf('symbol'),pi=h.indexOf('price'),ci=h.findIndex(x=>x.startsWith('change')),ei=h.indexOf('exchange'),ni=h.indexOf('name');
     if(si<0||pi<0)throw new Error('Could not find "Symbol" and "Price" columns in the first row.');
-    let n=0;const d=today(),t=nowTime();
+    let n=0;const d=today(),t=nowTime(),idx=[];
     for(const row of rows.slice(1)){
       const sym=(row[si]||'').trim().toUpperCase(),p=num(row[pi]);if(!sym||!(p>0))continue;
       const rec={p,d,t,src:'sheet',c:ci>=0?pctNum(row[ci]):null};
-      S.prices[sym]=rec;
-      const ex=ei>=0?(row[ei]||'').trim().toUpperCase():'';if(ex)S.prices[ex+':'+sym]=rec;
+      const ex=ei>=0?(row[ei]||'').trim().toUpperCase():'';
+      if(ex.startsWith('INDEX')){idx.push({sym,name:ni>=0&&row[ni]?.trim()||sym.replace(/_/g,' '),p,c:rec.c});continue}
+      S.prices[sym]=rec;if(ex)S.prices[ex+':'+sym]=rec;
       n++;
     }
-    if(!n)throw new Error('The sheet has no prices yet. Open it in Google Sheets and wait for prices to load.');
+    S.indices=idx;S.indicesAt=Date.now();
+    if(!n&&!idx.length)throw new Error('The sheet has no prices yet. Open it in Google Sheets and wait for prices to load.');
     S.sheetAt=Date.now();S.sheetCount=n;save();
-    if(manual)toast(`Updated ${n} prices from your sheet`);
+    if(manual)toast(`Updated ${n} prices`+(idx.length?` and ${idx.length} indices`:'')+' from your sheet');
   }catch(e){
     syncErr=e instanceof TypeError?'Could not reach Google (offline, or the link is wrong).':e.message;
     if(manual)toast(syncErr);
@@ -604,7 +618,7 @@ $('f_sym').addEventListener('keydown',e=>{const open=!$('symSug').hidden;
 $('symSug').addEventListener('mousedown',e=>{const li=e.target.closest('li');if(li){e.preventDefault();acPick(li.dataset.s)}});
 
 // ---------- events ----------
-$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;show(b.dataset.t)});
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;show(b.dataset.t);scrollTo(0,0)});
 function show(t){if(!$(t))t='dash';document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x.dataset.t===t));document.querySelectorAll('main section').forEach(s=>s.classList.toggle('on',s.id===t));if(location.hash.slice(1)!==t)history.replaceState(null,'','#'+t);if(t==='dash')drawChart()}
 addEventListener('hashchange',()=>show(location.hash.slice(1)));
 $('clearSample').onclick=()=>{S.trades=[];S.prices={};S.sample=false;save();render();show('trades');toast('Sample cleared. Add your trades.')};
