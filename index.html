@@ -189,6 +189,7 @@ dialog::backdrop{background:#1b1f3b66}
   <div class="row" style="justify-content:space-between;margin-bottom:12px">
     <div class="seg" id="viewSeg"><button data-v="cards">Cards</button><button data-v="table">Table</button></div>
     <label class="row" style="color:var(--ink)">Sort <select id="posSort" style="width:auto;min-height:38px;padding:6px 8px"><option value="val">Value</option><option value="pnl">P&amp;L</option><option value="ret">% P&amp;L</option><option value="risk">Risk</option><option value="sym">Name</option></select></label>
+    <button class="btn alt sm" id="posCsv" type="button">Download CSV</button>
   </div>
   <div id="posBox"></div>
   <div id="caBox" class="card" style="margin-top:16px" hidden></div>
@@ -242,7 +243,8 @@ dialog::backdrop{background:#1b1f3b66}
     <label class="w2">Description<input id="fd_note" placeholder="Funds added"></label>
     <div class="row"><button class="btn">Add</button></div>
   </form>
-  <h3>Transaction history</h3>
+  <div class="row" style="justify-content:space-between;margin:24px 0 8px"><h3 style="margin:0">Transaction history</h3>
+    <div class="row"><button class="btn alt sm" id="fundCsvOut" title="Deposits and withdrawals; can be imported back">Download CSV</button><button class="btn alt sm" id="ledgerCsv" title="Every rupee in and out, with the cash balance after each">Cash ledger CSV</button></div></div>
   <div class="scroll"><table class="stack" id="fundTable"></table></div>
   <details>
     <summary>Import deposits and withdrawals from CSV</summary>
@@ -863,6 +865,25 @@ function exportStats(){
   sec('By year',['Year','Closed trades','Wins','Win rate %','Booked P&L'],Object.keys(y).sort().map(k=>[k,y[k].n,y[k].w,y[k].w/y[k].n*100,y[k].p]));
   const txt=rows.map(r=>r.map(v=>typeof v==='number'?csvNum(v):csvCell(v??'')).join(',')).join('\n')+'\n';
   download(fileName('analytics'),txt,'text/csv');toast('Downloaded analytics summary')}
+function exportPositions(){
+  const H=[...C.holds].sort((a,b)=>b.val-a.val);if(!H.length)return toast('No open positions');
+  const base=C.hasFunds?C.assets:C.value,P100=v=>v==null||!isFinite(v)?null:v*100;
+  const rows=H.map(h=>[h.sym,h.qty,h.avg,h.ltp,h.stale?'last trade price':h.src==='sheet'?'Google Sheet':h.src==='NSE close'?'NSE close':'typed',h.priceDate||'',P100(h.dc),h.day,h.inv,h.val,h.pnl,P100(h.ret),P100(base?h.val/base:null),h.sl,h.tgt,h.risk,P100(h.risk!=null&&base?h.risk/base:null),h.curR,h.rr,h.first,Math.round(days(h.first,today()))]);
+  rows.push(['Total','','','','','',P100(C.dayPct),C.dayChg,C.invested,C.value,C.unreal,P100(C.invested?C.unreal/C.invested:null),P100(base?C.value/base:null),'','',C.risk,P100(base?C.risk/base:null),'','','','']);
+  download(fileName('positions'),toCsv(['Symbol','Qty','Avg price','LTP','Price source','Price date','Today %','Today ₹','Invested','Current value','P&L','P&L %',C.hasFunds?'% of assets':'% of portfolio','Stop loss','Target','At risk ₹',C.hasFunds?'At risk % of assets':'At risk % of portfolio','R now','Reward : risk','Since','Days held'],rows),'text/csv');
+  toast(`Downloaded ${H.length} positions`)}
+function exportFunds(){
+  const F=[...P().funds].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);if(!F.length)return toast('No deposits or withdrawals yet');
+  let net=0;const rows=F.map(f=>{net+=f.type==='dep'?+f.amt:-f.amt;return[f.date,f.type==='dep'?'Deposit':'Withdrawal',f.type==='dep'?+f.amt:-f.amt,f.note,net]});
+  download(fileName('funds'),toCsv(['Date','Type','Amount','Description','Net deposited'],rows),'text/csv');toast(`Downloaded ${rows.length} entries`)}
+// Every cash movement: deposits and sells come in, buys, withdrawals and other charges go out.
+function exportLedger(){
+  const p=P();if(!p.funds.length)return toast('Add deposits first: the cash ledger starts from them');
+  const ev=[...p.funds.map(f=>({d:f.date,o:f.type==='dep'?0:3,kind:f.type==='dep'?'Deposit':'Withdrawal',what:f.note,amt:f.type==='dep'?+f.amt:-f.amt})),
+    ...p.trades.map(t=>{const c=C.tchg[t.id]?.c??0,v=t.qty*t.price;return{d:t.date,o:t.side==='SELL'?1:2,kind:t.side==='SELL'?'Sell':'Buy',what:`${t.sym} ${+t.qty} @ ${+t.price}`,amt:t.side==='SELL'?v-c:-(v+c),chg:c}}),
+    ...p.xch.map(x=>({d:x.date,o:4,kind:'Other charge',what:[x.type,x.note].filter(Boolean).join(' – '),amt:-x.amt}))].sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.o-b.o);
+  let bal=0;const rows=ev.map(e=>{bal+=e.amt;return[e.d,e.kind,e.what,e.amt>0?e.amt:null,e.amt<0?-e.amt:null,e.chg??null,bal]});
+  download(fileName('cash-ledger'),toCsv(['Date','Type','Details','Money in','Money out','Of which charges','Cash balance'],rows),'text/csv');toast(`Downloaded ${rows.length} entries · cash now ${cmp(bal)}`)}
 function renderTrades(){
   const q=$('q').value.trim().toLowerCase(),side=$('qSide').value,setup=$('qSetup').value;
   const setups=[...new Set(P().trades.map(t=>t.setup).filter(Boolean))].sort();
@@ -1344,7 +1365,7 @@ $('nb_add').onclick=()=>{const name=$('nb_name').value.trim(),code=$('nb_code').
 $('navRefresh').onclick=()=>refreshNavs(true);
 $('csvImport').onclick=()=>importCSV($('csvIn').value,$('csvReplace').checked);
 $('csvFile').onchange=async e=>{const f=e.target.files[0];if(f){$('csvIn').value=await f.text();e.target.value=''}};
-$('exportCsv').onclick=()=>exportTrades(true);$('tradesCsv').onclick=()=>exportTrades(false);$('closedCsv').onclick=exportClosed;$('statsCsv').onclick=exportStats;
+$('exportCsv').onclick=()=>exportTrades(true);$('tradesCsv').onclick=()=>exportTrades(false);$('closedCsv').onclick=exportClosed;$('posCsv').onclick=exportPositions;$('fundCsvOut').onclick=exportFunds;$('ledgerCsv').onclick=exportLedger;$('statsCsv').onclick=exportStats;
 $('exportJson').onclick=()=>download('trade-journal-backup-'+today()+'.json',JSON.stringify(S,null,1),'application/json');
 $('importJson').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const v=JSON.parse(await f.text());if(!Array.isArray(v.trades)&&!Array.isArray(v.ports))throw 0;if(await ask('Replace all current data with this backup?')){load(v);save();render();toast('Backup restored');refreshNavs(false)}}catch(err){toast('That file is not a valid backup')}e.target.value=''};
 $('wipe').onclick=async()=>{if(await ask('Delete all portfolios, trades, funds, diary and prices from this browser? Download a backup first if unsure.')){S.ports=[newPort('Main','main')];S.cur='main';S.prices={};S.sample=false;save();render();toast('All data deleted')}};
