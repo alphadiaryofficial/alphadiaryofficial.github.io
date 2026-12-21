@@ -10,7 +10,9 @@ Sources, for every trading day:
      which lists "BONUS 1:2" or "FVSPLT FRM RS 10 TO RS 2" with the ex-date.
   2. A check of the closing prices for gaps that file misses: a fall of 30% or more
      in one day is a split if NSE gave the stock a new ISIN that day, and a bonus if
-     the fall matches a bonus ratio such as 2:1 to within 3%.
+     the fall matches a common bonus ratio such as 1:1 to within 2.5%. A bonus found
+     this way is marked "bonus?" and the app leaves it off until you tick it, since a
+     demerger can look the same.
 
 Lines look like:  symbol,ex_date,factor,kind,detail
                   IGL,2025-01-31,2,bonus,BONUS 1:1
@@ -24,6 +26,7 @@ import argparse, csv, datetime as dt, io, json, re, sys, time, zipfile
 from fractions import Fraction
 from pathlib import Path
 import importlib.util
+from concurrent.futures import ThreadPoolExecutor
 
 ROOT = Path(__file__).resolve().parent.parent
 HIST = ROOT / "history"
@@ -34,7 +37,8 @@ uh = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(uh)
 
 SPLIT = re.compile(r"(?:SPLT|SPLIT|SUB[- ]?DIV|CONSOL)[^/]*?(?:FRM|FROM)\s*R[SE]\.?\s*([\d.]+)[^/]*?TO\s*R[SE]\.?\s*([\d.]+)", re.I)
 BONUS = re.compile(r"BONUS\s*(\d+)\s*:\s*(\d+)", re.I)
-BONUS_RATIOS = sorted({Fraction(a + b, b) for a in range(1, 11) for b in range(1, 11) if Fraction(a + b, b) >= Fraction(13, 10)})
+# Only the common bonus ratios (1:2, 1:1, 3:2, 2:1, 3:1, 4:1, 5:1); anything else is more likely a demerger or a crash
+BONUS_RATIOS = [Fraction(3, 2), Fraction(2), Fraction(5, 2), Fraction(3), Fraction(4), Fraction(5), Fraction(6)]
 FV_RATIOS = sorted({Fraction(x, y) for x in (1, 2, 5, 10, 100) for y in (1, 2, 5, 10) if x > y})
 
 def parse_purpose(p):
@@ -55,7 +59,8 @@ def bc_actions(day):
     if data is None:
         return None
     z = zipfile.ZipFile(io.BytesIO(data))
-    name = next((n for n in z.namelist() if n.lower() == f"bc{d}.csv"), None)
+    # Bc<ddmmyy>.csv until late 2025, then bc<ddmmyyyy>.csv with ISO dates
+    name = next((n for n in z.namelist() if n.lower() in (f"bc{d}.csv", f"bc{day:%d%m%Y}.csv")), None)
     out = {}
     if not name:
         return out
@@ -64,9 +69,13 @@ def bc_actions(day):
         if r.get("SERIES") not in uh.SERIES or not r.get("SYMBOL"):
             continue
         got = parse_purpose(r.get("PURPOSE", ""))
-        try:
-            ex = dt.datetime.strptime(r.get("EX_DT", ""), "%d/%m/%Y").date()
-        except ValueError:
+        ex = None
+        for fmt in ("%d/%m/%Y", "%Y-%m-%d", "%d-%b-%Y"):
+            try:
+                ex = dt.datetime.strptime(r.get("EX_DT", ""), fmt).date(); break
+            except ValueError:
+                pass
+        if not ex:
             continue
         if got:
             out[(r["SYMBOL"], ex.isoformat())] = (got[0], got[1], " ".join(r["PURPOSE"].split()))
@@ -130,33 +139,37 @@ def save(acts):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--from", dest="start")
+    ap.add_argument("--prices-only", action="store_true", help="redo only the check of price falls")
     a = ap.parse_args()
     meta = json.loads(META.read_text())
     last_price = dt.date.fromisoformat(meta["last"])
     done = meta.get("actions_last")
     start = dt.date.fromisoformat(a.start) if a.start else (dt.date.fromisoformat(done) + dt.timedelta(days=1) if done else dt.date.fromisoformat(meta["from"]))
     acts = load()
-    if a.start:  # rebuild this stretch from scratch
+    if a.prices_only:
+        acts = {k: v for k, v in acts.items() if not v[2].startswith("Found from prices")}
+    elif a.start:  # rebuild this stretch from scratch
         acts = {k: v for k, v in acts.items() if k[1] < a.start}
     # 1. NSE's own lists (each day's file names actions with ex-dates in the coming days)
-    day, files = start - dt.timedelta(days=10), 0
-    while day <= last_price:
-        if day.weekday() < 5:
-            got = bc_actions(day)
+    days = [start - dt.timedelta(days=10) + dt.timedelta(days=i) for i in range((last_price - start).days + 11)]
+    days = [] if a.prices_only else [d for d in days if d.weekday() < 5]
+    files = 0
+    with ThreadPoolExecutor(4) as pool:  # a few at a time, oldest first, so later files win
+        for day, got in zip(days, pool.map(bc_actions, days)):
             if got is not None:
                 files += 1
                 for k, v in got.items():
                     if k[1] >= start.isoformat():
                         acts[k] = v
                 print(day, len(got), "splits/bonuses listed", flush=True)
-            time.sleep(0.2)
-        day += dt.timedelta(days=1)
     # 2. Price falls NSE's list missed
     known = {}
     for (s, d) in acts:
         known.setdefault(s, []).append(dt.date.fromisoformat(d))
     found = 0
     for sym, d0, d1, r in price_gaps(start, last_price):
+        if re.search(r"-RE\d*$", sym):  # rights entitlements, not shares
+            continue
         day = dt.date.fromisoformat(d1)
         if any(abs((day - k).days) <= 5 for k in known.get(sym, [])):
             continue
@@ -168,9 +181,9 @@ def main():
                 found += 1; print("split", sym, d1, f, flush=True)
                 continue
         f, err = nearest(r, BONUS_RATIOS)
-        if err < 0.03:
+        if err < 0.025:
             b = f - 1
-            acts[(sym, d1)] = (f, "bonus", f"Found from prices: fell {r:.2f}x, like a {b.numerator}:{b.denominator} bonus")
+            acts[(sym, d1)] = (f, "bonus?", f"Found from prices: fell {r:.2f}x in a day, like a {b.numerator}:{b.denominator} bonus; could be a demerger")
             found += 1; print("bonus?", sym, d1, f, round(r, 3), flush=True)
     save(acts)
     meta["actions_last"] = last_price.isoformat()

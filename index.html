@@ -69,6 +69,10 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
 svg.chart{width:100%;height:300px;display:block}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin-top:8px}
 .legend i{display:inline-block;width:12px;height:3px;vertical-align:middle;margin-inline-end:6px}
+.kpis.mini{grid-template-columns:repeat(2,1fr);margin:0}.kpis.mini .kpi{box-shadow:none;border:0;background:none;padding:6px 4px}
+.slist{margin:0}.slist div{display:flex;justify-content:space-between;gap:12px;padding:10px 2px;border-bottom:1px solid var(--line)}.slist div:last-child{border:0}.slist dt{color:var(--mute)}.slist dd{margin:0;font-weight:600;text-align:right}
+.toprow{display:grid;grid-template-columns:28px 1fr auto;gap:10px;align-items:center;padding:8px 2px;border-bottom:1px solid var(--line)}.toprow:last-child{border:0}.toprow .rk{color:var(--mute);font-weight:700}
+.legend.rp label{display:inline-flex;align-items:center;gap:6px;cursor:pointer;color:var(--ink)}.legend.rp input{width:auto;min-height:0;margin:0}.legend.rp .off{opacity:.45}
 .ltp{width:110px;min-height:36px;padding:6px;text-align:end}
 details{margin-top:16px}summary{cursor:pointer;color:var(--sky);font-weight:600;min-height:32px}
 #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:8px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9;max-width:92vw}
@@ -152,11 +156,18 @@ dialog::backdrop{background:#1b1f3b66}
       <div class="scroll"><table id="benchTable"></table></div>
     </div>
   </div>
-  <h3>Value over time: benchmarks vs money you put in</h3>
+  <h3>Relative portfolio performance</h3>
   <div class="card">
-    <svg id="chart" class="chart" role="img" aria-label="Benchmark value over time"></svg>
-    <div class="legend" id="legend"></div>
-    <p class="note" id="chartNote">Your own line appears once the daily price history has loaded; until then your portfolio is the pink dot at today's value.</p>
+    <div class="row" style="justify-content:space-between;gap:10px;margin-bottom:8px">
+      <div class="seg" id="rpMode"><button data-m="pct">Absolute %</button><button data-m="inr">₹</button><button data-m="xirr">XIRR</button></div>
+      <label class="row" style="color:var(--ink);gap:6px"><input type="checkbox" id="rpAfter" style="width:auto;min-height:0"> After charges</label>
+    </div>
+    <div class="legend rp" id="legend"></div>
+    <svg id="chart" class="chart" style="height:340px" role="img" aria-label="Your portfolio against the benchmarks over time"></svg>
+    <label for="rpFrom" style="display:block;margin-top:10px;color:var(--ink)">Show the chart from <b id="rpFromLbl"></b></label>
+    <input type="range" id="rpFrom" min="0" max="0" value="0" style="width:100%;min-height:0;padding:0">
+    <div class="row note" style="justify-content:space-between;margin-top:0"><span id="rpFirst"></span><span>Latest</span></div>
+    <p class="note" id="chartNote"></p>
   </div>
   </div>
   <div id="masterBox" hidden>
@@ -326,7 +337,15 @@ dialog::backdrop{background:#1b1f3b66}
 <section id="stats">
   <h2>Analytics</h2>
   <p class="sub">From closed trades, after charges. Every sell is matched against your earliest buys (FIFO).</p>
-  <div class="kpis" id="statKpis"></div>
+  <div class="grid2">
+    <div><h3>Performance metrics</h3><div class="card"><div class="kpis mini" id="statKpis"></div></div></div>
+    <div><h3>Trade statistics</h3><div class="card"><dl class="slist" id="statList"></dl></div></div>
+  </div>
+  <div class="card" style="margin-bottom:16px">
+    <div class="row" style="justify-content:space-between"><h3 style="margin:0">Top performers</h3>
+      <select id="topBy" style="width:auto;min-height:38px;padding:6px 8px" aria-label="Rank by"><option value="pnl">P&amp;L (₹)</option><option value="ret">% return</option><option value="r">R multiple</option><option value="hold">Fastest gain per day</option><option value="worst">Biggest losses</option></select></div>
+    <div id="topBox" style="margin-top:10px"></div>
+  </div>
   <div class="card">
     <h3>P&amp;L trade by trade</h3>
     <p class="note" id="tradeBarsNote" style="margin-top:-6px"></p>
@@ -566,13 +585,13 @@ function actionsFor(port){
   for(const sym in first)for(const a of CA.by[sym]||[]){if(a.d<=first[sym]||a.d>T)continue;const key=sym+'|'+a.d;
     // a bonus or split you already entered yourself as a free (price 0) buy near the ex-date
     const entered=port.trades.some(t=>t.sym===sym&&t.side==='BUY'&&+t.price===0&&Math.abs(days(t.date,a.d))<=45);
-    out.push({...a,key,entered,on:off.has(key)?false:on.has(key)?true:!entered})}
+    out.push({...a,key,entered,maybe:a.kind.endsWith('?'),on:off.has(key)?false:on.has(key)?true:!entered&&!a.kind.endsWith('?')})}
   return out.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0)}
 function applyAction(lots,a){const L=lots[a.sym];a.before=L?L.reduce((s,l)=>s+l.qty,0):0;
   if(L)for(const l of L){l.qty*=a.f;l.unit/=a.f;if(l.price!=null)l.price/=a.f;if(l.sl!=null)l.sl/=a.f;if(l.tgt!=null)l.tgt/=a.f}
   a.after=a.before*a.f}
 function caFactor(acts,sym,date){let f=1;for(const a of acts)if(a.sym===sym&&a.d>date)f/=a.f;return f}
-const caText=a=>{const f=a.f;if(a.kind==='bonus'){const r=f-1,b=[1,2,3,4,5,6,7,8,9,10].find(b=>Math.abs(r*b-Math.round(r*b))<1e-6)||1;return`Bonus ${Math.round(r*b)}:${b}`}
+const caText=a=>{const f=a.f;if(a.kind.startsWith('bonus')){const r=f-1,b=[1,2,3,4,5,6,7,8,9,10].find(b=>Math.abs(r*b-Math.round(r*b))<1e-6)||1;return`Bonus ${Math.round(r*b)}:${b}`}
   return f>=1?`Split 1 → ${+f.toFixed(3)}`:`Consolidation ${+(1/f).toFixed(3)} → 1`};
 function compute(port){
   port=port||P();
@@ -580,7 +599,7 @@ function compute(port){
   const tr=[...port.trades].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.side==='BUY'?-1:1));
   const lots={},closed=[],flows=[],warn=[],tchg={},parts=Object.fromEntries(CHG_PARTS.map(([k])=>[k,0]));let buys=0,sells=0,manualChg=0;
   const acts=actionsFor(port),caOn=acts.filter(a=>a.on);let ai=0;
-  const applyTo=d=>{while(ai<caOn.length&&caOn[ai].d<=d)applyAction(lots,caOn[ai++])};
+  const applyTo=d=>{while(ai<acts.length&&acts[ai].d<=d){const a=acts[ai++];if(a.on)applyAction(lots,a);else a.before=(lots[a.sym]||[]).reduce((s,l)=>s+l.qty,0)}};
   for(const t of tr){applyTo(t.date);
     const q=+t.qty,p=+t.price,v=q*p,auto=CH[t.id],man=nz(t.chg),c=man!=null?man:auto.total;
     tchg[t.id]={c,man:man!=null,auto};
@@ -588,11 +607,11 @@ function compute(port){
     if(t.side==='BUY'){const cost=v+c;buys+=cost;flows.push({date:t.date,amt:-cost});(lots[t.sym]??=[]).push({date:t.date,qty:q,unit:cost/q,price:p,tid:t.id,sl:nz(t.sl),tgt:nz(t.tgt)})}
     else{
       const proceeds=v-c;sells+=proceeds;flows.push({date:t.date,amt:proceeds});
-      let need=q,cost=0,gcost=0,hd=0;const L=lots[t.sym]??=[];
-      while(need>1e-9&&L.length){const l=L[0],take=Math.min(need,l.qty);cost+=take*l.unit;gcost+=take*l.price;hd+=take*days(l.date,t.date);l.qty-=take;need-=take;if(l.qty<=1e-9)L.shift()}
+      let need=q,cost=0,gcost=0,hd=0,rk=0,rkOk=true,entry=null;const L=lots[t.sym]??=[];
+      while(need>1e-9&&L.length){const l=L[0],take=Math.min(need,l.qty);entry??=l.date;if(l.sl!=null&&l.price>l.sl)rk+=take*(l.price-l.sl);else rkOk=false;cost+=take*l.unit;gcost+=take*l.price;hd+=take*days(l.date,t.date);l.qty-=take;need-=take;if(l.qty<=1e-9)L.shift()}
       if(need>1e-9)warn.push(t.sym+' on '+fmtD(t.date)+': sold '+need+' more than you held');
       const m=q-need,f=q?m/q:0,pnl=m?proceeds*f-cost:0;
-      closed.push({...t,cost,proceeds,pnl,gross:m?v*f-gcost:0,ret:cost?pnl/cost:null,hold:m?hd/m:0,chg:c});
+      closed.push({...t,cost,proceeds,pnl,gross:m?v*f-gcost:0,ret:cost?pnl/cost:null,hold:m?hd/m:0,chg:c,entry:entry||t.date,risk:rkOk&&rk?rk:null,r:rkOk&&rk?pnl/rk:null});
     }
   }
   applyTo(today());
@@ -640,10 +659,10 @@ function closedStats(cl){
 let C;
 const kpiHtml=k=>k.map(([l,v,c,sub])=>`<div class="kpi"><span>${l}</span><b class="${c||''}">${v}</b>${sub?`<i>${sub}</i>`:''}</div>`).join('');
 function render(){
-  C=compute();
+  C=compute();DL=null;
   $('sampleBanner').hidden=!S.sample;
   $('pfSel').innerHTML=S.ports.map(p=>`<option value="${esc(p.id)}" ${p.id===S.cur?'selected':''}>${esc(p.name)}</option>`).join('')+'<option value="__manage">Manage portfolios…</option>';
-  renderDash();renderPos();renderTrades();renderFunds();renderCharges();renderDiary();renderStats();renderSettings();renderSync();DL=null;renderDaily();
+  renderDash();renderPos();renderTrades();renderFunds();renderCharges();renderDiary();renderStats();renderSettings();renderSync();renderDaily();
   $('setupList').innerHTML=[...new Set(P().trades.map(t=>t.setup).filter(Boolean))].map(s=>`<option value="${esc(s)}">`).join('');
 }
 function renderMarkets(){
@@ -661,7 +680,8 @@ function renderDash(){
   $('subline').innerHTML=C.tr.length?`${esc(P().name)} · ${C.tr.length} trades since ${esc(fmtD(C.tr[0].date))}. `+(C.stale.length?`<span class="down">Prices missing for ${C.stale.map(h=>esc(h.sym)).join(', ')}: using last trade price.</span> `:'')+(loading?'Benchmark NAVs are loading or unavailable; see Settings.':''):'';
   const k=C.hasFunds?[
     ['Total assets',cmp(C.assets),'',`${pct(C.dep-C.wd?C.assets/(C.dep-C.wd)-1:null)} on net deposits of ${cmp(C.dep-C.wd)}`],
-    ['Exposure',cmp(C.value),'',`${pp(C.exposure)} of assets · cash ${cmp(C.cash)}`],
+    ['Exposure',cmp(C.value),'',`${pp(C.exposure)} of assets`],
+    ['Cash',cmp(C.cash),C.cash<0?'down':'',`${pp(C.assets?C.cash/C.assets:null,2)} of assets · remaining funds`],
     ['Unrealised P&L',cmp(C.unreal),cls(C.unreal),`${pct(C.invested?C.unreal/C.invested:null)} · ${C.holds.length} positions`],
     ['Booked P&L',cmp(C.realised-C.xchTot),cls(C.realised-C.xchTot),`after all charges · ${cmp(C.realisedGross)} before`],
     ['Active risk',cmp(C.risk),C.risk?'down':'',`${pp(C.assets?C.risk/C.assets:null,2)} of assets`],
@@ -699,31 +719,63 @@ function renderDash(){
     $('masterTable').innerHTML=`<thead><tr><th>Portfolio</th><th>Assets</th><th>Exposure</th><th>Unrealised</th><th>Booked</th><th>Risk</th><th>Open</th><th>Win rate</th><th>XIRR</th></tr></thead><tbody>${all.map(([p,c])=>row(p.name,c,p.id)).join('')}</tbody><tfoot>${row('',{...tot,holds:{length:all.reduce((s,[,c])=>s+c.holds.length,0)}},null)}</tfoot>`;
   }
 }
+// Relative performance: every benchmark gets your cash flows on the same days.
+// From a later start date, each line starts with what your portfolio was worth that day.
+function chartData(){
+  const bs=C.bench.filter(b=>!b.missing),F=C.cf;if(!F.length)return null;
+  const start=F[0].date,end=today(),ds=new Set(F.map(f=>f.date));
+  for(let d=toDate(start);;){d.setDate(d.getDate()+7);const x=ymd(d);if(x>=end)break;ds.add(x)}
+  ds.add(end);const D=[...ds].sort();
+  const DR=dl(),pv=[];
+  if(DR&&DR.rows.length){let j=0;const R=DR.rows;for(const d of D){while(j+1<R.length&&R[j+1].d<=d)j++;const r=R[j];pv.push(r.d>d?null:{v:C.useDep?(r.assets??r.value):r.value,chg:r.chg||0})}pv[pv.length-1]={v:C.term,chg:pv[pv.length-1]?.chg??C.tradeChg+C.xchTot}}
+  return{D,F,bs,pv:DR&&DR.rows.length?pv:null};
+}
 function drawChart(){
-  const svg=$('chart');if(!svg.clientWidth)return;const W=svg.clientWidth,H=svg.clientHeight||300,P0={l:64,r:16,t:12,b:28};
-  const bs=C.bench.filter(b=>!b.missing),F=C.cf;
-  if(!F.length){svg.innerHTML='';$('legend').innerHTML='';return}
-  const start=F[0].date,end=today();
-  const dates=new Set(F.map(f=>f.date));let d=toDate(start);d.setDate(1);
-  while(true){d.setMonth(d.getMonth()+1);const s=ymd(d);if(s>=end)break;dates.add(s)}
-  dates.add(end);const D=[...dates].sort();
-  const series=[{name:'Money put in (net)',color:'#8a90ad',dash:1,vals:[]},...bs.map(b=>({name:b.name,color:b.color,vals:[],b}))];
-  let fi=0,net=0;const units=bs.map(()=>0);
-  for(const dt of D){
-    while(fi<F.length&&F[fi].date<=dt){const f=F[fi];net+=-f.amt;bs.forEach((b,i)=>units[i]+=-f.amt/navOn(b.v,f.date).nav);fi++}
-    series[0].vals.push(net);bs.forEach((b,i)=>series[i+1].vals.push(units[i]*navOn(b.v,dt).nav));
-  }
-  const DR=DL&&DL.port===S.cur&&DL.rows.length?DL.rows:null;
-  if(DR){let j=0;const v=[];for(const dt of D){while(j+1<DR.length&&DR[j+1].d<=dt)j++;const r=DR[j];v.push(r.d>dt?0:C.useDep?(r.assets??r.value):r.value)}v[v.length-1]=C.term;series.push({name:'Your portfolio',color:'#e11d74',w:2.6,vals:v})}
-  const all=series.flatMap(s=>s.vals).concat(C.term),TK=ticks(Math.min(0,...all),Math.max(...all)),ymin=TK[0],ymax=TK[TK.length-1];
-  const t0=toDate(start).getTime(),t1=Math.max(t0+864e5,toDate(end).getTime());
-  const X=dt=>P0.l+(toDate(dt).getTime()-t0)/(t1-t0)*(W-P0.l-P0.r),Y=v=>P0.t+(1-(v-ymin)/(ymax-ymin||1))*(H-P0.t-P0.b);
-  let g='';for(const v of TK){const y=Y(v);g+=`<line x1="${P0.l}" x2="${W-P0.r}" y1="${y}" y2="${y}" stroke="#e2e5f1"/><text x="${P0.l-8}" y="${y+4}" text-anchor="end" fill="#5d6485" font-size="12">${esc(cmp(v))}</text>`}
-  const y0=+start.slice(0,4),y1=+end.slice(0,4);for(let y=y0+1;y<=y1;y++){const x=X(y+'-01-01');if(x>P0.l+30&&x<W-P0.r-20)g+=`<text x="${x}" y="${H-8}" text-anchor="middle" fill="#5d6485" font-size="12">${y}</text><line x1="${x}" x2="${x}" y1="${P0.t}" y2="${H-P0.b}" stroke="#d5d9ea" stroke-dasharray="2 4"/>`}
-  const lines=series.map(s=>`<polyline fill="none" stroke="${s.color}" stroke-width="${s.w||2}" ${s.dash?'stroke-dasharray="5 4"':''} points="${D.map((dt,i)=>X(dt).toFixed(1)+','+Y(s.vals[i]).toFixed(1)).join(' ')}"/>`).join('');
-  $('chartNote').hidden=!!DR;
-  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g+lines+`<circle cx="${X(end)}" cy="${Y(C.term)}" r="6" fill="#e11d74" stroke="#fff" stroke-width="2"/>`;
-  $('legend').innerHTML=(DR?'':`<span><i style="background:#e11d74;height:10px;width:10px;border-radius:50%"></i>Your portfolio today</span>`)+series.map(s=>`<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join('');
+  const svg=$('chart');if(!svg.clientWidth)return;
+  const W=svg.clientWidth,H=svg.clientHeight||340,P0={l:52,r:W<600?66:96,t:12,b:28},narrow=W<600;
+  const cd=chartData();if(!cd){svg.innerHTML='';$('legend').innerHTML='';$('chartNote').textContent='';return}
+  const{D,F,bs,pv}=cd,mode=S.rpMode||'pct',after=S.rpAfter!==false,hide=new Set(S.rpHide||[]);
+  const k=Math.min(Math.max(0,+(S.rpFrom||0)),D.length-2),s0=D[Math.max(0,k)];
+  $('rpFrom').max=D.length-2;$('rpFrom').value=k;$('rpFromLbl').textContent=fmtS(s0);$('rpFirst').textContent=`First ${C.useDep?'deposit':'trade'} (${fmtD(D[0])})`;
+  [...$('rpMode').children].forEach(b=>b.classList.toggle('on',b.dataset.m===mode));$('rpAfter').checked=after;
+  const mine=i=>{const p=pv?.[i];if(!p)return null;return after?p.v:p.v+p.chg-(k?pv[k]?.chg??0:0)};
+  const base=k?(mine(k)??F.filter(f=>f.date<=s0).reduce((a,f)=>a-f.amt,0)):0;
+  const later=F.filter(f=>k?f.date>s0:true);
+  // value series in rupees for each line
+  const lines=[];
+  const dep=[];{let fi=0,net=base;for(const d of D){while(fi<later.length&&later[fi].date<=d)net-=later[fi++].amt;dep.push(net)}}
+  lines.push({id:'dep',name:C.useDep?'Amount deposited so far':'Amount invested so far',color:'#8a90ad',dash:1,vals:dep});
+  for(const b of bs){let fi=0,u=base?base/navOn(b.v,s0).nav:0;const v=[];for(const d of D){while(fi<later.length&&later[fi].date<=d){const f=later[fi++];u+=-f.amt/navOn(b.v,f.date).nav}v.push(u*navOn(b.v,d).nav)}lines.push({id:b.id,name:b.name,color:b.color,vals:v})}
+  lines.push({id:'me',name:'My portfolio',color:'#e11d74',w:2.8,vals:D.map((d,i)=>mine(i)),me:1});
+  // turn rupees into the chosen measure
+  const flowsTo=i=>{const out=base?[{date:s0,amt:-base}]:[];for(const f of later)if(f.date<=D[i])out.push(f);return out};
+  const put=[];for(let i=0;i<D.length;i++){const fl=flowsTo(i);put.push(fl.reduce((a,f)=>a+(f.amt<0?-f.amt:0),0))}
+  const measure=(v,i)=>{if(v==null||i<k)return null;if(mode==='inr')return v;
+    if(mode==='pct')return put[i]?(v-dep[i])/put[i]:null;
+    if(days(s0,D[i])<30)return null;const fl=flowsTo(i);if(!fl.length)return null;const x=xirr([...fl,{date:D[i],amt:v}]);return x!=null&&isFinite(x)&&Math.abs(x)<10?x:null};
+  for(const L of lines)L.m=L.vals.map((v,i)=>L.id==='dep'&&mode!=='inr'?(i<k?null:0):measure(v,i));
+  const shown=lines.filter(L=>!hide.has(L.id));
+  const vals=shown.flatMap(L=>L.m).filter(v=>v!=null);if(!vals.length)vals.push(0);
+  const TK=ticks(Math.min(0,...vals),Math.max(...vals)),ymin=TK[0],ymax=TK[TK.length-1];
+  const t0=toDate(s0).getTime(),t1=Math.max(t0+864e5,toDate(D[D.length-1]).getTime());
+  const X=d=>P0.l+(toDate(d).getTime()-t0)/(t1-t0)*(W-P0.l-P0.r),Y=v=>P0.t+(1-(v-ymin)/(ymax-ymin||1))*(H-P0.t-P0.b);
+  const fmt=v=>mode==='inr'?cmp(v):(v>0?'+':'')+(v*100).toFixed(Math.abs(v)<.1?2:Math.abs(v)<10?1:0)+'%';
+  let g='';for(const v of TK){const y=Y(v);g+=`<line x1="${P0.l}" x2="${W-P0.r}" y1="${y}" y2="${y}" stroke="#e2e5f1"/><text x="${P0.l-8}" y="${y+4}" text-anchor="end" fill="#5d6485" font-size="12">${esc(mode==='inr'?cmp(v):fmt(v).replace(/\.0+%/,'%'))}</text>`}
+  const months=(t1-t0)/(30.4*864e5),room=(W-P0.l-P0.r)/58,stepM=[1,2,3,4,6,12,24].find(m=>months/m<=room)||24;
+  for(let d=toDate(s0);;){d.setDate(1);d.setMonth(d.getMonth()+1);if(d.getMonth()%stepM)continue;const x=X(ymd(d));if(x>W-P0.r-10)break;if(x<P0.l+20)continue;
+    g+=`<text x="${x}" y="${H-8}" text-anchor="middle" fill="#5d6485" font-size="12">${d.toLocaleString('en-IN',{month:'short'})} '${String(d.getFullYear()).slice(2)}</text>`}
+  const path=L=>{let p='',pen=false;L.m.forEach((v,i)=>{if(v==null){pen=false;return}p+=(pen?'L':'M')+X(D[i]).toFixed(1)+','+Y(v).toFixed(1);pen=true});return p};
+  const order=[...shown].sort((a,b)=>(a.me?1:0)-(b.me?1:0));
+  g+=order.map(L=>`<path d="${path(L)}" fill="none" stroke="${L.color}" stroke-width="${L.w||1.8}" ${L.dash?'stroke-dasharray="5 4"':''} stroke-linejoin="round"/>`).join('');
+  // end labels, pushed apart so they don't overlap
+  const ends=shown.filter(L=>!(L.id==='dep'&&mode!=='inr')).map(L=>{const i=L.m.length-1,v=L.m[i];return v==null?null:{L,v,y:Y(v)}}).filter(Boolean).sort((a,b)=>a.y-b.y);
+  for(let i=1;i<ends.length;i++)if(ends[i].y-ends[i-1].y<14)ends[i].y=ends[i-1].y+14;
+  const me=ends.find(e=>e.L.me);if(me)g+=`<rect x="${X(D[D.length-1])-5}" y="${Y(me.v)-5}" width="10" height="10" fill="#e11d74" transform="rotate(45 ${X(D[D.length-1])} ${Y(me.v)})"/>`;
+  g+=ends.map(e=>`<text x="${W-P0.r+8}" y="${e.y+4}" fill="${e.L.color}" font-size="${narrow?11:12}" font-weight="${e.L.me?700:600}">${e.L.me&&!narrow?'Mine ':''}${esc(fmt(e.v))}</text>`).join('');
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g;
+  $('legend').innerHTML=lines.map(L=>`<label class="${hide.has(L.id)?'off':''}"><input type="checkbox" data-rp="${esc(L.id)}" ${hide.has(L.id)?'':'checked'}><i style="background:${L.color}${L.dash?';background:repeating-linear-gradient(90deg,'+L.color+' 0 4px,transparent 4px 7px)':''}"></i>${esc(L.name)}${L.me?' ◆':''}</label>`).join('');
+  const last=bs.map(b=>b.navDate).sort()[0];
+  $('chartNote').textContent=(mode==='pct'?'Absolute %: gain as a share of the money put in so far. ':mode==='xirr'?'XIRR: yearly return to each date (shown from 30 days in). ':'')+(C.useDep?'Benchmarks get your deposits and withdrawals on the same days. ':'Benchmarks get your buys and sells on the same days. ')+(k?'From the chosen date, every line starts with your portfolio\'s value that day. ':'')+(pv?'':'Your line appears once the daily price history has loaded. ')+(after?'':'Before charges: the brokerage, taxes and other charges you paid are added back to your portfolio. ')+(last?`Fund and index data up to ${fmtD(last)}.`:'');
 }
 function renderPos(){
   const tot=C.value||1,assets=C.assets||1,H=[...C.holds];
@@ -752,11 +804,11 @@ function renderPos(){
   }
 }
 function renderCA(){
-  const A=C.acts.filter(a=>a.on?a.before>1e-9:a.entered||(P().caOff||[]).includes(a.key)).reverse();
+  const A=C.acts.filter(a=>a.before>1e-9||a.entered).reverse();
   $('caBox').hidden=!A.length&&!CA.err;if($('caBox').hidden)return;
   const n=q=>+q.toFixed(4);
   $('caBox').innerHTML=`<h3 style="margin-top:0">Splits &amp; bonuses</h3><p class="note">Applied automatically on the ex-date: your shares go up and your buy price, stop loss and target come down by the same ratio, so value and P&amp;L don't jump. Untick one you already entered as a trade.</p>${CA.err?`<p class="down">${esc(CA.err)}</p>`:''}
-  <div class="scroll"><table><thead><tr><th class="l">Ex-date</th><th class="l">Stock</th><th class="l">Action</th><th>Your shares</th><th>Applied</th></tr></thead><tbody>${A.map(a=>`<tr><td class="l">${esc(fmtD(a.d))}</td><td class="l"><b>${esc(a.sym)}</b></td><td class="l">${esc(caText(a))}<br><small class="mute">${esc(a.detail)}</small></td><td>${a.on?`${n(a.before)} → ${n(a.after)}`:a.entered?'<small class="mute">you entered a free buy</small>':'—'}</td><td><input type="checkbox" data-ca="${esc(a.key)}" ${a.on?'checked':''} aria-label="Apply ${esc(caText(a))} for ${esc(a.sym)}" style="width:auto;min-height:0"></td></tr>`).join('')}</tbody></table></div>`;
+  <div class="scroll"><table><thead><tr><th class="l">Ex-date</th><th class="l">Stock</th><th class="l">Action</th><th>Your shares</th><th>Applied</th></tr></thead><tbody>${A.map(a=>`<tr><td class="l">${esc(fmtD(a.d))}</td><td class="l"><b>${esc(a.sym)}</b></td><td class="l">${esc(caText(a))}<br><small class="mute">${esc(a.detail)}</small></td><td>${a.on?`${n(a.before)} → ${n(a.after)}`:a.entered?'<small class="mute">you entered a free buy</small>':`${n(a.before)} <small class="mute">(${a.maybe?'possible, tick to apply':'not applied'})</small>`}</td><td><input type="checkbox" data-ca="${esc(a.key)}" ${a.on?'checked':''} aria-label="Apply ${esc(caText(a))} for ${esc(a.sym)}" style="width:auto;min-height:0"></td></tr>`).join('')}</tbody></table></div>`;
 }
 function renderTrades(){
   const q=$('q').value.trim().toLowerCase(),side=$('qSide').value,setup=$('qSetup').value;
@@ -813,16 +865,44 @@ function renderDiary(){
     ${e.text?`<p>${esc(e.text)}</p>`:''}${e.lessons?`<p><b>Lesson:</b> ${esc(e.lessons)}</p>`:''}${e.improve?`<p><b>Do better:</b> ${esc(e.improve)}</p>`:''}</div>`).join(''):'<p class="mute" style="margin:0">No diary entries yet.</p>';
 }
 function renderStats(){
-  const cl=C.closed.filter(c=>c.cost>0),st=closedStats(cl);
+  const cl=C.closed.filter(c=>c.cost>0),st=closedStats(cl),D=dl(),R=D?.rows||[];
+  // capital on a date: total assets that day (needs deposits and the price history)
+  const capOn=d=>{if(!C.hasFunds||!R.length)return null;let lo=0,hi=R.length-1,r=null;while(lo<=hi){const m=lo+hi>>1;if(R[m].d<=d){r=R[m];lo=m+1}else hi=m-1}return r?.assets||null};
+  const sizes=[...cl.map(c=>{const k=capOn(c.entry);return k?c.cost/k:null}),...C.holds.map(h=>{const k=capOn(h.first);return k?h.inv/k:null})].filter(x=>x!=null&&isFinite(x));
+  const avgSize=sizes.length?sizes.reduce((a,b)=>a+b,0)/sizes.length:null;
+  const rs=cl.filter(c=>c.r!=null),avgR=rs.length?rs.reduce((a,c)=>a+c.r,0)/rs.length:null;
+  const plan=P().trades.filter(t=>t.side==='BUY'&&nz(t.sl)!=null&&nz(t.tgt)!=null&&+t.price>+t.sl).map(t=>(t.tgt-t.price)/(t.price-t.sl)),avgRR=plan.length?plan.reduce((a,b)=>a+b,0)/plan.length:null;
+  const cashPct=C.hasFunds&&C.assets?C.cash/C.assets:null,num=(v,d=2)=>v==null?'—':v.toFixed(d);
+  const sizeNote=C.hasFunds?(R.length?'of total assets when bought':'loading price history…'):'add deposits to see this';
   $('statKpis').innerHTML=kpiHtml([
-    ['Win rate',st.win==null?'—':(st.win*100).toFixed(1)+'%','',`${st.w.length} wins, ${st.l.length} losses`],
-    ['Avg gain',pct(st.avgW),'up',`avg loss ${pct(st.avgL)}`],
-    ['Profit factor',st.pf==null?'—':st.pf===Infinity?'∞':st.pf.toFixed(2),'','gains ÷ losses'],
-    ['Expectancy',st.exp==null?'—':inr(st.exp),cls(st.exp),'average P&L per trade'],
-    ['Max drawdown',st.dd?inr(st.dd):'—','down','on booked P&L'],
-    ['Avg holding',st.hold==null?'—':Math.round(st.hold)+' days','',st.streak?`${Math.abs(st.streak)} ${st.streak>0?'win':'loss'}${Math.abs(st.streak)>1?(st.streak>0?'s':'es'):''} in a row now`:''],
-    ['Largest win',st.best?inr(st.best.pnl):'—','up',st.best?esc(st.best.sym):''],
-    ['Largest loss',st.worst?inr(st.worst.pnl):'—','down',st.worst?esc(st.worst.sym):'']]);
+    ['Total trades',cl.length+C.holds.length,'',`${cl.length} closed · ${C.holds.length} open`],
+    ['Win rate',st.win==null?'—':(st.win*100).toFixed(2)+'%','',`${st.w.length} wins, ${st.l.length} losses`],
+    ['Avg + move',st.avgW==null?'—':pp(st.avgW,2),'up','average gain on winners'],
+    ['Avg − move',st.avgL==null?'—':pp(Math.abs(st.avgL),2),'down','average loss on losers'],
+    ['Avg position size',avgSize==null?'—':pp(avgSize,2),'',sizeNote],
+    ['Avg holding days',st.hold==null?'—':Math.round(st.hold),'','closed trades'],
+    ['Avg R',avgR==null?'—':(avgR>0?'+':'')+avgR.toFixed(2)+'R',cls(avgR),rs.length?`${rs.length} trades with a stop loss`:'set stop losses to see this'],
+    ['Open positions',C.holds.length,'','worth '+cmp(C.value)+' now'],
+    ['Cash',cashPct==null?'—':pp(cashPct,2),'',C.hasFunds?cmp(C.cash)+' remaining funds':'add deposits to see this']]);
+  const row=(k,v,c='')=>`<div><dt>${k}</dt><dd class="${c}">${v}</dd></div>`;
+  $('statList').innerHTML=[
+    row('Win %',st.win==null?'—':(st.win*100).toFixed(2)+'%'),
+    row('Avg gain',st.avgW==null?'—':pp(st.avgW,2),'up'),
+    row('Avg loss',st.avgL==null?'—':pp(Math.abs(st.avgL),2),'down'),
+    row('Avg position size',avgSize==null?'—':pp(avgSize,2)),
+    row('Avg holding days',st.hold==null?'—':Math.round(st.hold)),
+    row('Avg R:R (planned)',avgRR==null?'—':num(avgRR,1)+' : 1'),
+    row('Profit factor',st.pf==null?'—':st.pf===Infinity?'∞':st.pf.toFixed(2)),
+    row('Expectancy / trade',st.exp==null?'—':(st.exp>0?'+':'')+inr(st.exp),cls(st.exp)),
+    row('Max drawdown',st.dd?inr(st.dd):'—','down'),
+    row('Largest win',st.best&&st.best.pnl>0?`+${inr(st.best.pnl)} · ${esc(st.best.sym)}`:'—','up'),
+    row('Largest loss',st.worst&&st.worst.pnl<0?`${inr(st.worst.pnl)} · ${esc(st.worst.sym)}`:'—','down'),
+    row('Current streak',st.streak?`${Math.abs(st.streak)} ${st.streak>0?'win':'loss'}${Math.abs(st.streak)>1?(st.streak>0?'s':'es'):''}`:'—',st.streak>0?'up':st.streak<0?'down':'')].join('');
+  const by=$('topBy').value,val={pnl:c=>c.pnl,ret:c=>c.ret,r:c=>c.r,hold:c=>c.pnl>0?c.pnl/Math.max(1,c.hold):null,worst:c=>c.pnl<0?-c.pnl:null}[by];
+  const top=cl.filter(c=>val(c)!=null).sort((a,b)=>val(b)-val(a)).slice(0,5);
+  const show=c=>by==='ret'?pct(c.ret,2):by==='r'?(c.r>0?'+':'')+c.r.toFixed(2)+'R':by==='hold'?inr(c.pnl/Math.max(1,c.hold))+' / day':inr(c.pnl);
+  $('topBox').innerHTML=top.length?top.map((c,i)=>`<div class="toprow"><span class="rk">${i+1}</span><span><b>${esc(c.sym)}</b><br><small class="mute">${esc(fmtD(c.entry))} → ${esc(fmtD(c.date))} · ${Math.round(c.hold)} days · ${inr(c.pnl)}</small></span><b class="${cls(by==='worst'?-1:c.pnl)}">${show(c)}</b></div>`).join(''):
+    `<p class="mute" style="text-align:center;margin:12px 0">${cl.length?(by==='r'?'Set stop losses on your buys to rank by R.':'No trades to show.'):'Appears after your first closed trade.'}</p>`;
   $('tradeBarsNote').textContent=cl.length?`${cl.length} closed trades in order, after charges, then ${C.holds.length} open positions as light bars at the end.`:'';
   drawTradeBars(cl);
   const m={};for(const c of cl){const k=c.date.slice(0,7);m[k]=(m[k]||0)+c.pnl}
@@ -1012,6 +1092,7 @@ async function loadHistory(port){
 }
 function ensureHistory(){const port=P(),key=port.id+':'+port.trades.length;if(histLoading&&histLoading.key===key)return;
   histLoading={key};$('dlStatus').textContent='Loading price history…';loadHistory(port).then(()=>render())}
+function dl(){if(!HIST.meta)return null;if(!DL||DL.port!==S.cur||DL.n!==P().trades.length){const r=computeDaily(P());DL=r?{...r,port:S.cur,n:P().trades.length}:null}return DL}
 function computeDaily(port){
   if(!HIST.meta)return null;
   const tr=[...port.trades].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.side==='BUY'?-1:1));if(!tr.length)return null;
@@ -1023,14 +1104,14 @@ function computeDaily(port){
   const live=Object.values(S.prices).some(p=>p.d===T);if(live&&T>HIST.meta.last)dset.add(T);
   const D=[...dset].filter(d=>d<=T).sort();
   const funds=[...port.funds].sort((a,b)=>a.date<b.date?-1:1),xch=[...port.xch].sort((a,b)=>a.date<b.date?-1:1),hasFunds=funds.length>0;
-  const lots={},idx=Object.fromEntries(syms.map(s=>[s,0])),last={};let ti=0,fi=0,xi=0,ai=0,booked=0,cash=0,xc=0,prev=null;const rows=[];
+  const lots={},idx=Object.fromEntries(syms.map(s=>[s,0])),last={};let ti=0,fi=0,xi=0,ai=0,booked=0,cash=0,xc=0,cc=0,prev=null;const rows=[];
   const caOn=actionsFor(port).filter(a=>a.on);
   for(const d of D){
     while(ai<caOn.length&&caOn[ai].d<=d){const a=caOn[ai++];applyAction(lots,a);if(a.sym in last&&!series[a.sym].length)last[a.sym]/=a.f}
     while(fi<funds.length&&funds[fi].date<=d){const f=funds[fi++];cash+=f.type==='dep'?+f.amt:-f.amt}
     while(xi<xch.length&&xch[xi].date<=d){const x=xch[xi++];cash-=+x.amt;xc+=+x.amt}
     let flow=0;
-    while(ti<tr.length&&tr[ti].date<=d){const t=tr[ti++],q=+t.qty,c=C.tchg[t.id]?.c??0,v=q*t.price;last[t.sym]??=+t.price;
+    while(ti<tr.length&&tr[ti].date<=d){const t=tr[ti++],q=+t.qty,c=C.tchg[t.id]?.c??0,v=q*t.price;cc+=c;last[t.sym]??=+t.price;
       if(t.side==='BUY'){cash-=v+c;flow+=v+c;(lots[t.sym]??=[]).push({qty:q,unit:(v+c)/q})}
       else{cash+=v-c;flow-=v-c;let need=q,cost=0;const L=lots[t.sym]??=[];while(need>1e-9&&L.length){const l=L[0],k=Math.min(need,l.qty);cost+=k*l.unit;l.qty-=k;need-=k;if(l.qty<=1e-9)L.shift()}booked+=(v-c)*((q-need)/q)-cost}
       if(!(t.sym in last)||!series[t.sym].length)last[t.sym]=+t.price}
@@ -1041,15 +1122,15 @@ function computeDaily(port){
       value+=q*p;cost+=L.reduce((a,l)=>a+l.qty*l.unit,0);open++}
     const m2m=value-cost,total=booked+m2m-xc,assets=hasFunds?cash+value:null;
     const up=prev?total-prev.total:null,base=prev?(hasFunds?prev.assets:prev.value):null;
-    rows.push({d,value,cost,m2m,booked,total,assets,cash,open,up,upPct:base?up/base:null,flow});prev=rows[rows.length-1];
+    rows.push({d,value,cost,m2m,booked,total,assets,cash,open,up,upPct:base?up/base:null,flow,chg:cc+xc});prev=rows[rows.length-1];
   }
   return{rows,noHist,hasFunds,last:HIST.meta.last};
 }
 function renderDaily(){
-  if(!$('daily').classList.contains('on')&&!$('dash').classList.contains('on'))return;
+  if(!['daily','dash','stats'].some(t=>$(t).classList.contains('on')))return;
   ensureHistory();
   if(HIST.err){$('dlStatus').textContent=HIST.err;return}
-  if(!DL||DL.port!==S.cur||DL.n!==P().trades.length){const r=computeDaily(P());DL=r?{...r,port:S.cur,n:P().trades.length}:null}
+  dl();
   if(!DL||!DL.rows.length){$('dlStatus').textContent=HIST.meta?'Add trades to see the daily report.':$('dlStatus').textContent;$('dlTable').innerHTML='';$('dlKpis').innerHTML='';$('dlChart').innerHTML='';return}
   const R=DL.rows,L=R[R.length-1],ups=R.filter(r=>r.up!=null&&r.open),best=ups.reduce((a,r)=>!a||r.up>a.up?r:a,null),worst=ups.reduce((a,r)=>!a||r.up<a.up?r:a,null);
   let peak=-Infinity,dd=0;for(const r of R){peak=Math.max(peak,r.total);dd=Math.min(dd,r.total-peak)}
@@ -1083,11 +1164,16 @@ $('dlMore').onclick=()=>{dlRows+=120;renderDaily()};
 // ---------- events ----------
 const TABS=['dash','pos','trades','funds','charges','daily','diary','stats','set'],ALIAS={hold:'pos'};
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;show(b.dataset.t);scrollTo(0,0)});
-function show(t){t=ALIAS[t]||t;if(!TABS.includes(t))t='dash';document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x.dataset.t===t));document.querySelectorAll('main section').forEach(s=>s.classList.toggle('on',s.id===t));if(location.hash.slice(1)!==t)history.replaceState(null,'','#'+t);if(t==='dash')drawChart();if(t==='stats')drawTradeBars(C.closed.filter(c=>c.cost>0));if(t==='daily'||t==='dash')renderDaily()}
+function show(t){t=ALIAS[t]||t;if(!TABS.includes(t))t='dash';document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x.dataset.t===t));document.querySelectorAll('main section').forEach(s=>s.classList.toggle('on',s.id===t));if(location.hash.slice(1)!==t)history.replaceState(null,'','#'+t);if(t==='dash')drawChart();if(t==='stats')drawTradeBars(C.closed.filter(c=>c.cost>0));if(t==='daily'||t==='dash'||t==='stats')renderDaily()}
 addEventListener('hashchange',()=>show(location.hash.slice(1)));
 $('pfSel').onchange=e=>{if(e.target.value==='__manage'){e.target.value=S.cur;show('set');return}S.cur=e.target.value;save();resetForm();render();toast('Showing '+P().name)};
 $('clearSample').onclick=()=>{dropSample();save();render();show('trades');toast('Sample cleared. Add your trades.')};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b){show(b.dataset.go);scrollTo(0,0)}});
+$('rpMode').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.rpMode=b.dataset.m;save();drawChart()};
+$('rpAfter').onchange=e=>{S.rpAfter=e.target.checked;save();drawChart()};
+$('rpFrom').oninput=e=>{S.rpFrom=+e.target.value;drawChart()};$('rpFrom').onchange=()=>save();
+$('legend').addEventListener('change',e=>{const c=e.target.closest('[data-rp]');if(!c)return;const h=new Set(S.rpHide||[]);c.checked?h.delete(c.dataset.rp):h.add(c.dataset.rp);S.rpHide=[...h];save();drawChart()});
+$('topBy').onchange=()=>renderStats();
 $('cmpSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.cmp=b.dataset.m;save();render()};
 $('viewSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.view=b.dataset.v;save();renderPos()};
 $('posSort').onchange=renderPos;
