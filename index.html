@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Trade journal</title>
 <meta name="description" content="Personal stock trade journal: positions with stop loss and targets, broker-accurate charges, funds, diary, analytics, and portfolio XIRR against Nifty 50, Nifty 500, Nifty Smallcap 250, Parag Parikh Flexi Cap and HDFC Flexi Cap.">
+<meta name="theme-color" content="#4f46e5">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Journal">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap">
 <style>
@@ -494,6 +500,7 @@ dialog::backdrop{background:#1b1f3b66}
     <button class="btn alt" id="exportCsv">Download trades CSV</button>
     <button class="btn pink" id="wipe">Delete all data</button>
   </div>
+  <p class="note" style="margin-top:18px"><a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a></p>
 </section>
 </main>
 
@@ -1189,6 +1196,8 @@ function renderDrive(busy){
   $('gdStatus').innerHTML=busy?esc(busy):d.err?`<span class="down">Last attempt failed: ${esc(d.err)}</span>${d.last?` Last good backup ${esc(ago(d.last))}.`:''}`:
     d.last?`Connected. Last backup ${esc(ago(d.last))} (${esc(new Date(d.last).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'}))})${dirty&&d.auto!==false?' · newer changes will be saved shortly':''}.`:'Connected. No backup yet.'}
 // ---------- accounts, cloud sync and Pro plans (on when config.js has Supabase settings) ----------
+// Opened from the Play Store app (Trusted Web Activity)? Google Play's rules don't allow other payment methods inside the app.
+const IN_APP=(()=>{try{if(/[?&]src=twa\b/.test(location.search)||document.referrer.startsWith('android-app://'))sessionStorage.setItem('pj.inApp','1');return sessionStorage.getItem('pj.inApp')==='1'}catch(e){return false}})();
 const CFG=window.APP_CONFIG||{},CLOUD=!!(CFG.supabaseUrl&&CFG.supabaseAnonKey),SYNC_KEY='pj.sync';
 let sb=null,syncTimer=null,syncBusy=false,applying=false;const ACC={user:null,profile:null,err:'',pays:[],remoteAt:null};
 const syncMeta=()=>{try{return JSON.parse(localStorage.getItem(SYNC_KEY))||{}}catch(e){return{}}},setSyncMeta=m=>localStorage.setItem(SYNC_KEY,JSON.stringify(m));
@@ -1205,7 +1214,7 @@ const GATES=[['daily','Daily report','Day-by-day M2M from NSE closing prices, wi
 function applyGates(){const lock=CLOUD&&!isPro();
   for(const[id,name,what]of GATES){const el=$(id);el.classList.toggle('locked',lock);let pw=el.querySelector(':scope>.paywall');
     if(lock){if(!pw){pw=document.createElement('div');pw.className='paywall';el.insertBefore(pw,id==='dashBody'?el.firstChild:el.children[2]||null)}
-      pw.innerHTML=`<h3>✨ ${esc(name)} is part of Pro</h3><p>${esc(what)}</p><p class="note">${ACC.user?(ACC.profile?.plan==='trial'?'Your free trial has ended.':'Upgrade to unlock it, plus cloud sync across your devices, CSV downloads and Google Drive backup.'):`Sign in to start a free ${CFG.trialDays||14}-day trial: every Pro feature, nothing to pay.`}</p><button class="btn" data-go="set">${ACC.user?'See plans':'Start free trial'}</button>`}
+      pw.innerHTML=`<h3>✨ ${esc(name)} is part of Pro</h3><p>${esc(what)}</p><p class="note">${ACC.user?(ACC.profile?.plan==='trial'?'Your free trial has ended.':IN_APP?'Pro is not active on this account.':'Upgrade to unlock it, plus cloud sync across your devices, CSV downloads and Google Drive backup.'):`Sign in to start a free ${CFG.trialDays||14}-day trial: every Pro feature, nothing to pay.`}</p><button class="btn" data-go="set">${ACC.user?(IN_APP?'Your account':'See plans'):'Start free trial'}</button>`}
     else pw?.remove()}}
 async function cloudInit(){if(!CLOUD)return;$('accCard').hidden=false;$('accChip').hidden=false;renderAccount();
   try{await loadScript('vendor/supabase.js');sb=supabase.createClient(CFG.supabaseUrl,CFG.supabaseAnonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'implicit'}})}catch(e){ACC.err='Could not reach the sign-in service.';renderAccount();return}
@@ -1288,7 +1297,7 @@ function renderAccount(){if(!CLOUD)return;const u=ACC.user,pro=isPro(),pr=ACC.pr
   $('accPitch').textContent=ACC.err&&!u?ACC.err:`Sign in with your email to save your journal in your account, use it on any phone or computer, and start a free ${CFG.trialDays||14}-day trial of Pro. No password: we email you a code.`;
   if(u){$('accWho').innerHTML=`<b>${esc(u.email)}</b> · ${pr?.plan==='trial'?(pro?`free trial, ${proDays()} day${proDays()===1?'':'s'} left (until ${esc(fmtD(pr.pro_until.slice(0,10)))})`:'free trial ended'):pro?`Pro until ${esc(fmtD(pr.pro_until.slice(0,10)))} (${proDays()} days left)`:pr?.pro_until?`Pro ended on ${esc(fmtD(pr.pro_until.slice(0,10)))}`:'Free plan'}`;renderAccountSync()}
   const P=CFG.plans||[];
-  $('accPlans').innerHTML=P.length?`<h3 style="margin-top:0">${pro&&u&&pr?.plan!=='trial'?'Extend Pro':'Go Pro'}</h3><p class="note" style="margin-top:0">Pro adds cloud sync across devices, the daily M2M report, benchmark comparison, analytics, CSV downloads and Google Drive backup. One-time payment by UPI, card or netbanking through Razorpay: no auto-renewal. Paying while Pro is active adds the time on.</p>
+  $('accPlans').innerHTML=IN_APP?(u&&!pro?'<p class="note">Purchases are not available in the Android app.</p>':''):P.length?`<h3 style="margin-top:0">${pro&&u&&pr?.plan!=='trial'?'Extend Pro':'Go Pro'}</h3><p class="note" style="margin-top:0">Pro adds cloud sync across devices, the daily M2M report, benchmark comparison, analytics, CSV downloads and Google Drive backup. One-time payment by UPI, card or netbanking through Razorpay: no auto-renewal. Paying while Pro is active adds the time on.</p>
     <div class="plans">${P.map(p=>`<div class="plan"><b>${esc(p.name)}</b> ${p.note?`<span class="tag">${esc(p.note)}</span>`:''}<b class="pr">₹${(+p.price).toLocaleString('en-IN')}</b><span class="note" style="margin:0">per ${esc(p.per)}</span><div class="row" style="margin-top:10px"><button class="btn" data-pay="${esc(p.id)}" ${u?'':'disabled title="Sign in first"'}>${u?'Pay ₹'+(+p.price).toLocaleString('en-IN'):'Sign in to buy'}</button></div></div>`).join('')}</div>${CFG.supportEmail?`<p class="note">Questions or refunds: <a href="mailto:${esc(CFG.supportEmail)}">${esc(CFG.supportEmail)}</a></p>`:''}`:'';
   $('accPays').innerHTML=u&&ACC.pays.length?`<h3>Payments</h3><div class="scroll"><table><thead><tr><th class="l">Date</th><th class="l">Plan</th><th>Amount</th><th class="l">Payment ID</th></tr></thead><tbody>${ACC.pays.map(p=>`<tr><td class="l">${esc(fmtD((p.paid_at||p.created_at).slice(0,10)))}</td><td class="l">${esc(p.plan)}</td><td>${inr(p.amount/100)}</td><td class="l"><small>${esc(p.payment_id||'')}</small></td></tr>`).join('')}</tbody></table></div>`:''}
 function renderSettings(){renderBackup();renderDrive();renderAccount();
@@ -1669,7 +1678,8 @@ $('exportJson').onclick=backupDownload;$('importJson').onchange=e=>{const f=e.ta
 $('wipe').onclick=async()=>{if(await ask('Delete all portfolios, trades, funds, diary and prices from this browser? A safety copy is kept so you can undo this from Backup & restore.')){keepUndo('delete');S.ports=[newPort('Main','main')];S.cur='main';S.prices={};S.sample=false;save();render();toast('All data deleted')}};
 new ResizeObserver(()=>{if(!C)return;if($('dash').classList.contains('on'))drawChart();if($('stats').classList.contains('on'))drawTradeBars(C.closed.filter(c=>c.cost>0));if($('daily').classList.contains('on'))drawDaily()}).observe(document.body);
 
-loadActions();load();cloudInit();resetForm();diaryReset();for(const id of['fd_date','xc_date'])$(id).value=today();
+loadActions();load();cloudInit();
+if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));resetForm();diaryReset();for(const id of['fd_date','xc_date'])$(id).value=today();
 render();show(location.hash.slice(1)||'dash');refreshNavs(false);syncPrices(false);
 }
 </script>

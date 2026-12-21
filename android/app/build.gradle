@@ -1,0 +1,59 @@
+// The Play Store app: a Trusted Web Activity that opens the web app full screen in Chrome.
+// App details (name, colours, web address) are in twa.properties.
+plugins { id 'com.android.application' }
+
+def twa = new Properties()
+file('../twa.properties').withInputStream { twa.load(it) }
+def env = System.getenv()
+
+android {
+    namespace 'io.github.tradejournal.twa'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId twa.applicationId
+        minSdk 23
+        targetSdk 36
+        // Each build from GitHub Actions gets a higher number, as Play requires
+        versionCode((env.VERSION_CODE ?: twa.versionCode) as int)
+        versionName twa.versionName
+
+        def host = new URI(twa.webUrl).host
+        manifestPlaceholders = [
+            hostName  : host,
+            launchUrl : twa.webUrl + (twa.webUrl.contains('?') ? '&' : '?') + 'src=twa',
+            appName   : twa.appName,
+        ]
+        resValue 'string', 'app_name', twa.appName
+        resValue 'string', 'asset_statements',
+            '[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"web","site":"https://' + host + '"}}]'
+        resValue 'color', 'themeColor', twa.themeColor
+        resValue 'color', 'backgroundColor', twa.backgroundColor
+    }
+
+    signingConfigs {
+        upload {
+            if (env.KEYSTORE_FILE) {
+                storeFile file(env.KEYSTORE_FILE)
+                storePassword env.KEYSTORE_PASSWORD
+                keyAlias env.KEY_ALIAS
+                keyPassword env.KEY_PASSWORD ?: env.KEYSTORE_PASSWORD
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            // Without the upload key (e.g. a fork), sign with the debug key so the APK still installs
+            signingConfig env.KEYSTORE_FILE ? signingConfigs.upload : signingConfigs.debug
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.6.2'
+}
