@@ -1,7 +1,7 @@
 // Offline support: the app opens without a connection, using the last copy it saw.
 // Same-site files load fresh when online (network first) and from the cache when offline.
 // Price history for past years never changes, so it is served from the cache first.
-const CACHE = 'tj-v3';
+const CACHE = 'tj-v4';
 const SHELL = ['./', 'index.html', 'config.js', 'nse-symbols.js', 'vendor/supabase.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-32.png', 'icons/apple-touch-icon.png'];
 
@@ -43,3 +43,14 @@ function stripSearch(req) {
   const u = new URL(req.url);
   return req.mode === 'navigate' ? new Request(u.origin + u.pathname) : req;
 }
+
+// Tapping an alert notification opens the app on the Positions tab
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const go = e.notification.data?.go || 'pos';
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => {
+    const c = cs.find((x) => x.url.startsWith(self.registration.scope));
+    if (c) { c.postMessage({ go }); return c.focus(); }
+    return self.clients.openWindow(new URL('./?src=notification#' + go, self.registration.scope).href);
+  }));
+});

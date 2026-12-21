@@ -226,6 +226,17 @@ html[data-theme=dark] svg.chart rect[fill="#e11d74"]{stroke:var(--bg2);stroke-wi
 @media(min-width:1000px){#themeBtn{position:absolute;top:17px;right:12px;width:30px;height:30px;min-height:30px;border-radius:9px}#themeBtn svg{width:17px;height:17px}#side h1{padding-right:32px;font-size:19px;white-space:nowrap}}
 html[data-theme=dark] .banner .btn{color:#be185d}
 html[data-theme=dark] svg.chart polyline[stroke="#4f46e5"]{stroke:#8b93fb}html[data-theme=dark] svg.chart polyline[stroke="#059669"]{stroke:#10b981}html[data-theme=dark] svg.chart .hov circle[stroke="#4f46e5"]{stroke:#8b93fb}html[data-theme=dark] :is(.legend,.chartTip) i[style*="#4f46e5"]{background:#8b93fb!important}
+
+.pill.al-sl{background:#ffe0e8;color:#be123c}.pill.al-tgt{background:#d7f5e6;color:#047857}.pill.al-near{background:#fff1d6;color:#9a5b00}.pc header .pill{margin-inline-start:6px;vertical-align:2px;font-size:12px}
+.alist{display:grid;gap:6px;margin-top:12px}
+.al{display:grid;grid-template-columns:30px 1fr auto;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--bg3);border-inline-start:4px solid var(--mute)}
+.al.sl{border-color:var(--down)}.al.tgt{border-color:var(--up)}.al.near{border-color:#d97706}.al .aic{font-size:20px;text-align:center}
+.al b{display:block;font-size:15px}.al div small{display:block;color:var(--mute);font-size:13px}.al>small{white-space:nowrap;font-size:12px}
+.al.fresh{animation:pop .5s var(--ease) both}
+.nbadge{font-style:normal;background:#ef4444;color:#fff;font-size:11px;font-weight:800;border-radius:99px;min-width:19px;height:19px;padding:0 5px;display:inline-grid;place-items:center;margin-inline-start:auto;box-shadow:0 0 0 2px var(--bg2)}
+@media(prefers-reduced-motion:no-preference){.nbadge{animation:pulse 2s ease-out infinite}}
+@media(max-width:999px){.nbadge{margin-inline-start:2px}}
+html[data-theme=dark] .pill.al-sl{background:#4c0519;color:#fda4af}html[data-theme=dark] .pill.al-tgt{background:#064e3b;color:#6ee7b7}html[data-theme=dark] .pill.al-near{background:#451a03;color:#fcd34d}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -307,6 +318,7 @@ html[data-theme=dark] svg.chart polyline[stroke="#4f46e5"]{stroke:#8b93fb}html[d
     <span class="row"><button class="btn sm" id="syncNow" hidden>Refresh prices</button><button class="btn alt sm" id="syncSetup">Connect Google Sheet</button></span>
   </div>
   <div id="missingBox" class="card" style="margin-bottom:16px;border-color:var(--pink)" hidden></div>
+  <div class="card" id="alertBox" style="margin-bottom:16px"></div>
   <div class="kpis" id="posKpis"></div>
   <div class="row" style="justify-content:space-between;margin-bottom:12px">
     <div class="seg" id="viewSeg"><button data-v="cards">Cards</button><button data-v="table">Table</button></div>
@@ -1005,14 +1017,14 @@ function renderPos(){
   renderCA();if(H.length&&$('pos').classList.contains('on'))ensureHistory();
   if(!H.length){$('posBox').innerHTML='<p class="mute">No open positions.</p>';return}
   if(S.view==='cards'){
-    $('posBox').innerHTML='<div class="pcards">'+H.map(h=>`<article class="pc"><header><div><b>${esc(h.sym)}</b><br><small class="mute">${+h.qty.toFixed(4)} qty · since ${esc(fmtD(h.first))}</small></div><div class="r ${cls(h.pnl)}">${inr(h.pnl)}<br><small>${pct(h.ret,2)}</small></div></header>
+    $('posBox').innerHTML='<div class="pcards">'+H.map(h=>`<article class="pc"><header><div><b>${esc(h.sym)}</b>${alertPill(h)}<br><small class="mute">${+h.qty.toFixed(4)} qty · since ${esc(fmtD(h.first))}</small></div><div class="r ${cls(h.pnl)}">${inr(h.pnl)}<br><small>${pct(h.ret,2)}</small></div></header>
       <dl><div><dt>Avg</dt><dd>${inr(h.avg,2)}</dd></div><div><dt>LTP</dt><dd><input class="ltp" style="width:100%${h.stale?';border-color:var(--pink)':''}" type="number" step="any" data-ltp="${esc(h.sym)}" value="${h.ltp}" aria-label="Price of ${esc(h.sym)}"><small class="mute" style="font-weight:400">${priceNote(h)}</small></dd></div><div><dt>Alloc</dt><dd>${(h.val/(C.hasFunds?assets:tot)*100).toFixed(2)}%</dd></div>
       <div><dt>Value</dt><dd>${inr(h.val)}</dd></div><div><dt>Invested</dt><dd>${inr(h.inv)}</dd></div><div><dt>Today</dt><dd class="${cls(h.dc)}">${h.dc==null?'—':pct(h.dc,2)}</dd></div>
       <div><dt>At risk</dt><dd>${riskTxt(h)}</dd></div><div><dt>R now</dt><dd class="${cls(h.curR)}">${h.curR==null?'—':(h.curR>0?'+':'')+h.curR.toFixed(2)+'R'}</dd></div><div><dt>Reward : risk</dt><dd>${h.rr==null?'—':h.rr.toFixed(1)+' : 1'}</dd></div></dl>
       <div class="slt"><label>Stop loss<input type="number" step="any" min="0" data-slf="sl" data-tid="${esc(h.tid)}" value="${h.sl??''}" placeholder="none"></label><label>Target<input type="number" step="any" min="0" data-slf="tgt" data-tid="${esc(h.tid)}" value="${h.tgt??''}" placeholder="none"></label></div></article>`).join('')+'</div>';
   }else{
     $('posBox').innerHTML=`<div class="scroll"><table class="stack"><thead><tr><th>Symbol</th><th>Qty</th><th>Avg</th><th>LTP</th><th>Today</th><th>Invested</th><th>Value</th><th>P&amp;L</th><th>SL</th><th>Target</th><th>At risk</th><th>Alloc</th></tr></thead><tbody>`+
-     H.map(h=>`<tr><td><b>${esc(h.sym)}</b><br><small class="mute">since ${esc(fmtD(h.first))}</small></td><td>${+h.qty.toFixed(4)}</td><td>${inr(h.avg,2)}</td><td><input class="ltp" type="number" step="any" data-ltp="${esc(h.sym)}" value="${h.ltp}" aria-label="Price of ${esc(h.sym)}"><br><small class="mute">${priceNote(h)}</small></td><td class="${cls(h.dc)}">${h.dc==null?'—':pct(h.dc,2)+'<br><small>'+cmp(h.day)+'</small>'}</td><td>${inr(h.inv)}</td><td>${inr(h.val)}</td><td class="${cls(h.pnl)}">${inr(h.pnl)}<br><small>${pct(h.ret)}</small></td><td>${h.sl==null?'—':inr(h.sl,2)}</td><td>${h.tgt==null?'—':inr(h.tgt,2)}</td><td>${riskTxt(h)}</td><td>${(h.val/(C.hasFunds?assets:tot)*100).toFixed(1)}%</td></tr>`).join('')+
+     H.map(h=>`<tr><td><b>${esc(h.sym)}</b>${alertPill(h)}<br><small class="mute">since ${esc(fmtD(h.first))}</small></td><td>${+h.qty.toFixed(4)}</td><td>${inr(h.avg,2)}</td><td><input class="ltp" type="number" step="any" data-ltp="${esc(h.sym)}" value="${h.ltp}" aria-label="Price of ${esc(h.sym)}"><br><small class="mute">${priceNote(h)}</small></td><td class="${cls(h.dc)}">${h.dc==null?'—':pct(h.dc,2)+'<br><small>'+cmp(h.day)+'</small>'}</td><td>${inr(h.inv)}</td><td>${inr(h.val)}</td><td class="${cls(h.pnl)}">${inr(h.pnl)}<br><small>${pct(h.ret)}</small></td><td>${h.sl==null?'—':inr(h.sl,2)}</td><td>${h.tgt==null?'—':inr(h.tgt,2)}</td><td>${riskTxt(h)}</td><td>${(h.val/(C.hasFunds?assets:tot)*100).toFixed(1)}%</td></tr>`).join('')+
      `</tbody><tfoot><tr><td>Total</td><td></td><td></td><td></td><td class="${cls(C.dayChg)}">${C.dayChg==null?'':cmp(C.dayChg)}</td><td>${inr(C.invested)}</td><td>${inr(C.value)}</td><td class="${cls(C.unreal)}">${inr(C.unreal)}</td><td></td><td></td><td class="down">${cmp(C.risk)}</td><td></td></tr></tfoot></table></div>`+(C.warn.length?`<p class="down">${C.warn.map(esc).join('<br>')}</p>`:'');
   }
 }
@@ -1629,7 +1641,7 @@ $('syncSetup').onclick=()=>{show('set');$('sheetSec').scrollIntoView({behavior:'
 $('missingBox').addEventListener('click',async e=>{if(e.target.id!=='copyMissing')return;const t=missing().join('\n');try{await navigator.clipboard.writeText(t);toast('Symbols copied')}catch(err){toast(t.replace(/\n/g,', '))}});
 $('sheetSave').onclick=()=>{try{const raw=$('sheetUrl').value.trim(),u=sheetCsvUrl(raw);if(!u)return toast('Paste your published sheet link');S.sheetUrl=u;S.sheetUrlRaw=raw;S.sheetAt=null;save();syncPrices(true)}catch(e){$('sheetMsg').innerHTML='<span class="down">'+esc(e.message)+'</span>'}};
 $('sheetRemove').onclick=()=>{S.sheetUrl='';S.sheetUrlRaw='';S.sheetAt=null;syncErr='';$('sheetUrl').value='';save();render();toast('Sheet disconnected')};
-setInterval(()=>{if(document.visibilityState==='visible')syncPrices(false)},5*60*1000);
+setInterval(()=>{if(document.visibilityState==='visible'||notifyOn())syncPrices(false)},5*60*1000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.sheetAt&&Date.now()-S.sheetAt>60*1000)syncPrices(false)});
 
 // ---------- NSE symbol autocomplete ----------
@@ -1852,6 +1864,55 @@ $('themeSeg').onclick=e=>{const b=e.target.closest('[data-th]');if(b)setTheme(b.
 mqDark.addEventListener('change',()=>{if(themePref()==='system')applyTheme(true)});
 addEventListener('storage',e=>{if(e.key===THEME_LS)applyTheme(true)});
 applyTheme(false);
+
+
+// ---------- stop loss and target alerts ----------
+// Checked whenever prices change (Google Sheet sync, NSE closes, a price typed in). Each level alerts once:
+// changing a stop loss or target arms it again. History is kept in the journal, so it syncs between devices.
+const NOTIFY_LS='pj.notify';
+const notifyOn=()=>{try{return localStorage.getItem(NOTIFY_LS)==='1'&&'Notification'in window&&Notification.permission==='granted'}catch(e){return false}};
+function alertKind(h){if(!h||h.stale||!(h.ltp>0))return null;
+  if(h.sl!=null&&h.ltp<=h.sl)return'sl';if(h.tgt!=null&&h.ltp>=h.tgt)return'tgt';
+  if(S.alertNear&&h.sl!=null&&(h.ltp-h.sl)/h.ltp<=S.alertNear/100)return'near';return null}
+const alertPill=h=>{const k=alertKind(h);return k?`<span class="pill al-${k}">${k==='sl'?'SL hit':k==='tgt'?'Target hit':'Near SL'}</span>`:''};
+const alertTitle=e=>e.kind==='sl'?`Stop loss hit: ${e.sym}`:e.kind==='tgt'?`Target reached: ${e.sym}`:`${e.sym} is near its stop loss`;
+function alertBody(e){const px=inr(e.ltp,2),lv=inr(e.level,2),src=e.src==='sheet'?'live price':e.src==='NSE close'?'NSE close '+fmtS(e.pdate):'price you entered';
+  return(e.kind==='sl'?`${px} is at or below your stop loss ${lv}`:e.kind==='tgt'?`${px} is at or above your target ${lv}`:`${px} is ${pp((e.ltp-e.level)/e.ltp,1)} above your stop loss ${lv}`)+` · ${src}`+(S.ports.length>1?` · ${e.port}`:'')}
+const agoT=iso=>{const m=Math.round((Date.now()-new Date(iso))/6e4);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':ago(iso)};
+function alertScan(){if(S.sample||!C)return;
+  const fired=S.alertFired||={},log=S.alertLog||=[],news=[];
+  for(const port of S.ports){let c;try{c=port.id===S.cur?C:compute(port)}catch(e){continue}
+    for(const h of c.holds){const k=alertKind(h);if(!k)continue;const level=k==='tgt'?h.tgt:h.sl,key=[port.id,h.sym,k,level].join('|');if(fired[key])continue;
+      const at=new Date().toISOString();fired[key]=at;const e={key,port:port.name,sym:h.sym,kind:k,ltp:h.ltp,level,src:h.src,pdate:h.priceDate,at};log.unshift(e);news.push(e)}}
+  if(!news.length)return;
+  log.splice(30);const ks=Object.keys(fired);if(ks.length>400)ks.sort((a,b)=>fired[a]<fired[b]?-1:1).slice(0,ks.length-400).forEach(k=>delete fired[k]);
+  if($('pos').classList.contains('on')&&document.visibilityState==='visible')S.alertUnread=0;else S.alertUnread=(S.alertUnread||0)+news.length;
+  save();news.forEach(sendNotice);toast(news.length===1?(news[0].kind==='tgt'?'🎯 ':news[0].kind==='sl'?'🔻 ':'⚠️ ')+alertTitle(news[0]):`🔔 ${news.length} price alerts: see Positions`);
+  renderAlerts(news.length)}
+const sendNotice=e=>notice(alertTitle(e),alertBody(e),e.key);
+async function notice(title,body,tag){if(!notifyOn())return;const opt={body,tag,icon:'icons/icon-192.png',data:{go:'pos'},vibrate:[120,60,120],renotify:true};
+  try{const r=await navigator.serviceWorker?.getRegistration();if(r){await r.showNotification(title,opt);return}}catch(err){}
+  try{const n=new Notification(title,opt);n.onclick=()=>{focus();show('pos');n.close()}}catch(err){}}
+function renderAlerts(fresh){const box=$('alertBox'),log=S.alertLog||[],perm='Notification'in window?Notification.permission:'unsupported',on=notifyOn();
+  box.innerHTML=`<div class="row" style="justify-content:space-between;align-items:flex-start"><div style="flex:1 1 260px"><h3 style="margin:0">🔔 Stop loss &amp; target alerts</h3><p class="note" style="margin:2px 0 0">Checked whenever prices update: every 5 minutes from your Google Sheet while the app is open, and from each day's NSE close.</p></div>
+    ${perm==='unsupported'?'<span class="note">This browser can’t show notifications.</span>':perm==='denied'?'<span class="note down">Notifications are blocked for this site. Allow them in your browser or app settings.</span>':on?'<button class="btn alt sm" data-al="off">🔔 Notifications on · Turn off</button>':'<button class="btn sm" data-al="on">Turn on notifications</button>'}</div>
+    <label class="row" style="gap:6px;margin-top:10px;color:var(--ink);font-size:14px"><input type="checkbox" data-al="near" ${S.alertNear?'checked':''} style="width:auto;min-height:0"> Also warn when a price comes within <input type="number" data-al="pct" value="${S.alertNear||2}" min="0.2" max="20" step="0.1" style="width:68px;min-height:32px;padding:4px 6px" aria-label="Percent"> % of its stop loss</label>
+    ${log.length?`<div class="alist">${log.slice(0,6).map((e,i)=>`<div class="al ${e.kind}${i<(fresh||0)?' fresh':''}"><span class="aic">${e.kind==='tgt'?'🎯':e.kind==='sl'?'🔻':'⚠️'}</span><div><b>${esc(alertTitle(e))}</b><small>${esc(alertBody(e))}</small></div><small class="mute">${esc(agoT(e.at))}</small></div>`).join('')}</div>${log.length>6?`<p class="note">and ${log.length-6} older</p>`:''}<div class="row" style="margin-top:8px"><button class="btn alt sm" data-al="clear">Clear list</button></div>`
+      :'<p class="note" style="margin-bottom:0">No alerts yet. Set a stop loss and target on your positions below.</p>'}`;
+  const n=S.alertUnread||0,b=document.querySelector('#tabs [data-t=pos]');let bd=b.querySelector('.nbadge');
+  if(n){if(!bd){bd=document.createElement('em');bd.className='nbadge';b.append(bd)}bd.textContent=n>9?'9+':n;bd.title=n+' new alert'+(n>1?'s':'')}else bd?.remove()}
+$('alertBox').addEventListener('click',async e=>{const b=e.target.closest('button[data-al]');if(!b)return;const a=b.dataset.al;
+  if(a==='on'){let p=Notification.permission;if(p!=='granted')p=await Notification.requestPermission();
+    if(p==='granted'){localStorage.setItem(NOTIFY_LS,'1');notice('Alerts are on 🔔','You’ll get a notification here when a stop loss or target is hit.','test');toast('Notifications are on for this device')}else toast('Notifications were not allowed')}
+  else if(a==='off'){localStorage.removeItem(NOTIFY_LS);toast('Notifications are off for this device')}
+  else if(a==='clear'){S.alertLog=[];S.alertUnread=0;save()}
+  renderAlerts()});
+$('alertBox').addEventListener('change',e=>{const a=e.target.dataset.al;if(a!=='near'&&a!=='pct')return;
+  const pc=Math.min(20,Math.max(.2,+document.querySelector('#alertBox [data-al=pct]').value||2)),on=document.querySelector('#alertBox [data-al=near]').checked;
+  S.alertNear=on?pc:0;save();render()});
+navigator.serviceWorker?.addEventListener('message',e=>{if(e.data?.go)show(e.data.go)});
+{const _render=render;let t;render=function(...a){const r=_render.apply(this,a);renderAlerts();clearTimeout(t);t=setTimeout(alertScan,800);return r}}
+{const _show=show;show=function(t,...a){const r=_show.call(this,t,...a);if(document.querySelector('main section.on')?.id==='pos'&&S.alertUnread){S.alertUnread=0;save();renderAlerts()}return r}}
 
 // ---------- events ----------
 const TABS=['dash','pos','trades','funds','charges','daily','diary','stats','set'],ALIAS={hold:'pos'};
