@@ -11,7 +11,7 @@ A single-page web app (`index.html`) for journaling Indian stock trades. Open it
 - **Daily report** – value, M2M, booked and total P&L for every trading day since 2023, with a chart. Splits and bonuses are applied on their ex-date (listed on the Positions page, where each can be switched off).
 - **Diary** – daily entries with mood, market sentiment, Nifty %, lessons; calendar view.
 - **Analytics** – win rate, profit factor, expectancy, max drawdown, trade-by-trade P&L, by month and by setup.
-- **Settings** – portfolios, Google Sheet price sync, benchmarks, CSV import, backup.
+- **Settings** – portfolios, Google Sheet price sync, benchmarks, CSV import, backup and restore, and automatic backups to your Google Drive (through a small Apps Script you install once: `tools/drive-backup.gs`).
 
 ## Data sources
 - Benchmarks: https://api.mfapi.in (AMFI NAVs; indices via index funds).

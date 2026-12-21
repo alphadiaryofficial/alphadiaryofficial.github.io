@@ -445,6 +445,29 @@ dialog::backdrop{background:#1b1f3b66}
       <div class="row"><button class="btn" id="bkGo">Restore</button><button class="btn alt" id="bkCancel">Cancel</button></div>
     </div>
   </div>
+  <div class="card" style="margin-top:16px">
+    <h3 style="margin-top:0">Google Drive auto-backup</h3>
+    <p id="gdStatus" style="margin:0 0 12px"></p>
+    <div class="row" id="gdOn" hidden>
+      <button class="btn" id="gdNow">Back up now</button>
+      <button class="btn alt" id="gdList">Restore from Drive…</button>
+      <a class="btn alt" id="gdFolder" target="_blank" rel="noopener" hidden>Open Drive folder</a>
+      <label class="row" style="color:var(--ink);gap:6px"><input type="checkbox" id="gdAuto" style="width:auto;min-height:0"> Back up automatically</label>
+      <button class="btn alt" id="gdOff">Disconnect</button>
+    </div>
+    <div id="gdFiles" hidden style="margin-top:12px"></div>
+    <div id="gdSetup">
+      <p class="note" style="margin-top:0">Saves a backup to your own Google Drive whenever your data changes: one file per day in a folder called <b>Trade journal backups</b>, kept for 60 days. It uses a small Google Apps Script that you install once in your Google account, so there's no sign-in pop-up and nothing else gets access to your Drive.</p>
+      <ol class="note" style="padding-left:20px;line-height:1.7">
+        <li>Tap <b>Copy script</b> below. It includes a private key made just for you.</li>
+        <li>Open <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com → New project</a> (on a phone, tick <b>Desktop site</b> in Chrome's ⋮ menu). Delete the sample code and paste.</li>
+        <li>Click <b>Deploy → New deployment</b>, click the ⚙ gear and pick <b>Web app</b>. Set <b>Execute as: Me</b> and <b>Who has access: Anyone</b>. Click <b>Deploy</b>, then <b>Authorize access</b> and allow it (Google warns that the app isn't verified because you wrote it: click <b>Advanced → Go to project</b>).</li>
+        <li>Copy the <b>Web app URL</b> (it ends in <code>/exec</code>), paste it here and tap <b>Connect</b>.</li>
+      </ol>
+      <div class="row"><button class="btn alt" id="gdCopy">Copy script</button></div>
+      <div class="row" style="margin-top:10px"><input id="gdUrl" placeholder="https://script.google.com/macros/s/…/exec" style="flex:1 1 260px" inputmode="url" autocomplete="off"><button class="btn" id="gdConnect">Connect</button></div>
+    </div>
+  </div>
   <div class="row" style="margin-top:12px">
     <button class="btn alt" id="exportCsv">Download trades CSV</button>
     <button class="btn pink" id="wipe">Delete all data</button>
@@ -537,7 +560,7 @@ function load(v){
   S.prices??={};S.bench??=[];S.view??='cards';
   for(const b of DEFAULT_BENCH)if(!S.bench.find(x=>x.id===b.id))S.bench.push({id:b.id,name:b.name,code:b.code,on:true});
 }
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Could not save in this browser')}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Could not save in this browser')}if(typeof driveChanged==='function')driveChanged()}
 const P=()=>S.ports.find(p=>p.id===S.cur);
 function dropSample(){if(!S.sample)return;for(const p of S.ports){p.trades=[];p.funds=[];p.diary=[];p.xch=[]}S.prices={};S.sample=false}
 const NAV={};
@@ -1075,11 +1098,11 @@ function backupDownload(){
   const c=countAll(S),meta={app:'trade-journal',saved:new Date().toISOString(),...c};
   download(`trade-journal-backup-${today()}.json`,JSON.stringify({...S,backup:meta},null,1),'application/json');
   localStorage.setItem(BK_LAST,meta.saved);renderBackup();toast(`Backup downloaded: ${c.trades} trades in ${c.ports} portfolio${c.ports>1?'s':''}`)}
-async function backupPick(f){
-  let v;try{v=JSON.parse(await f.text())}catch(e){return toast('That file is not a backup from this app')}
+async function backupPick(f){let v;try{v=JSON.parse(await f.text())}catch(e){return toast('That file is not a backup from this app')}backupPreview(v,f.name)}
+function backupPreview(v,fname){
   if(!v||(!Array.isArray(v.ports)&&!Array.isArray(v.trades)))return toast('That file is not a backup from this app');
   const c=countAll(v),when=v.backup?.saved;BK=v;
-  $('bkInfo').innerHTML=`<p style="margin:0"><b>${esc(f.name)}</b>${when?` · saved ${esc(fmtD(when.slice(0,10)))} (${ago(when)})`:''}</p>
+  $('bkInfo').innerHTML=`<p style="margin:0"><b>${esc(fname)}</b>${when?` · saved ${esc(fmtD(when.slice(0,10)))} (${ago(when)})`:''}</p>
     <p class="note">${c.ports} portfolio${c.ports>1?'s':''} (${c.names.map(esc).join(', ')}) · ${plural(c.trades,'trade','trades')} · ${plural(c.funds,'deposit/withdrawal','deposits/withdrawals')} · ${plural(c.diary,'diary entry','diary entries')}${v.sample?' · <b>this is the sample data</b>':''}</p>
     <p class="note">You have now: ${(x=>`${plural(x.ports,'portfolio','portfolios')} · ${plural(x.trades,'trade','trades')} · ${plural(x.funds,'deposit/withdrawal','deposits/withdrawals')} · ${plural(x.diary,'diary entry','diary entries')}`)(countAll(S))}${S.sample?' (sample data)':''}.</p>`;
   $('bkPreview').hidden=false;$('bkPreview').scrollIntoView({block:'nearest'})}
@@ -1087,7 +1110,7 @@ function keepUndo(why){try{localStorage.setItem(BK_UNDO,JSON.stringify({why,at:n
 function backupRestore(){
   if(!BK)return;const v=JSON.parse(JSON.stringify(BK)),mode=document.querySelector('[name=bkMode]:checked').value;delete v.backup;
   keepUndo('restore');
-  if(mode==='replace'||S.sample){const cur=S.ports?.length;load(v);save();toast(`Backup restored: ${countAll(S).trades} trades`+(mode==='add'&&cur?' (your sample data was replaced)':''))}
+  if(mode==='replace'||S.sample){const cur=S.ports?.length,drive=S.drive;load(v);if(drive)S.drive=drive;else delete S.drive;save();toast(`Backup restored: ${countAll(S).trades} trades`+(mode==='add'&&cur?' (your sample data was replaced)':''))}
   else{const keep=S;load(v);const add=S.ports;S=keep;const names=new Set(S.ports.map(p=>p.name));
     for(const p of add){let n=p.name+' (restored)',k=2;while(names.has(n))n=`${p.name} (restored ${k++})`;names.add(n);S.ports.push({...p,id:'p'+uid(),name:n})}
     save();toast(`Added ${add.length} portfolio${add.length>1?'s':''} from the backup`)}
@@ -1096,11 +1119,52 @@ function backupUndo(){
   let u;try{u=JSON.parse(localStorage.getItem(BK_UNDO))}catch(e){}if(!u)return;
   ask(`Go back to your data from before the ${u.why==='delete'?'delete':'restore'} (${ago(u.at)})?`).then(ok=>{if(!ok)return;load(u.state);save();localStorage.removeItem(BK_UNDO);DL=null;resetForm();render();toast('Previous data is back')})}
 function renderBackup(){
-  const last=localStorage.getItem(BK_LAST),c=countAll(S),real=!S.sample&&c.trades+c.funds+c.diary>0,old=!last||Date.now()-new Date(last)>30*864e5;
-  $('bkStatus').innerHTML=last?`Last backup downloaded ${esc(ago(last))} (${esc(fmtD(last.slice(0,10)))}).${real&&old?' <span class="down">It’s been a while: download a fresh one.</span>':''}`:real?'<span class="down">You haven’t downloaded a backup from this browser yet.</span>':'No backup downloaded yet.';
+  const dl0=localStorage.getItem(BK_LAST),dr=S.drive?.last,last=[dl0,dr].filter(Boolean).sort().pop()||null,c=countAll(S),real=!S.sample&&c.trades+c.funds+c.diary>0,old=!last||Date.now()-new Date(last)>30*864e5;
+  $('bkStatus').innerHTML=last?`Last backup ${last===dr?'saved to Google Drive':'downloaded'} ${esc(ago(last))} (${esc(fmtD(last.slice(0,10)))}).${real&&old?' <span class="down">It’s been a while: download a fresh one.</span>':''}`:real?'<span class="down">You haven’t downloaded a backup from this browser yet.</span>':'No backup downloaded yet.';
   let u=null;try{u=JSON.parse(localStorage.getItem(BK_UNDO))}catch(e){}
   $('bkUndo').hidden=!u;if(u)$('bkUndo').textContent=`Undo last ${u.why==='delete'?'delete':'restore'} (${ago(u.at)})`}
-function renderSettings(){renderBackup();
+// ---------- Google Drive auto-backup (through the user's own Apps Script web app) ----------
+let gdTimer=null,gdBusy=false;
+const gdKey=()=>{const a=new Uint8Array(18);crypto.getRandomValues(a);return[...a].map(x=>x.toString(16).padStart(2,'0')).join('')};
+async function gdCall(action,extra={},body){
+  const d=S.drive||S.driveSetup;if(!d?.url)throw new Error('Not connected');
+  let r;
+  if(body){r=await fetch(d.url,{method:'POST',body:JSON.stringify({action,key:d.key,...extra,data:body})})}// text/plain: no CORS preflight
+  else{const u=new URL(d.url);u.searchParams.set('action',action);u.searchParams.set('key',d.key);for(const[k,v]of Object.entries(extra))u.searchParams.set(k,v);r=await fetch(u)}
+  let j;try{j=await r.json()}catch(e){throw new Error(r.ok?'The script did not answer as expected: check that it is deployed as a Web app with access for Anyone':'HTTP '+r.status)}
+  if(!j.ok)throw new Error(j.error==='Wrong key'?'The key does not match: copy the script again and redeploy it, or reconnect':j.error||'Failed');return j}
+function driveChanged(){if(!S.drive)return;localStorage.setItem('pj.driveDirty',new Date().toISOString());clearTimeout(gdTimer);if(S.drive.auto!==false)gdTimer=setTimeout(()=>driveBackup(false),15000)}
+async function driveBackup(manual){
+  if(!S.drive||gdBusy)return;if(!manual&&(S.drive.auto===false||!localStorage.getItem('pj.driveDirty')||S.sample))return;
+  if(!navigator.onLine){if(manual)toast('You are offline');return}
+  gdBusy=true;renderDrive('Backing up…');
+  try{const c=countAll(S),j=await gdCall('save',{day:today()},{...S,backup:{app:'trade-journal',saved:new Date().toISOString(),...c}});
+    localStorage.removeItem('pj.driveDirty');S.drive.last=j.saved;S.drive.file=j.name;S.drive.folder=j.url||S.drive.folder;S.drive.err='';
+    localStorage.setItem(KEY,JSON.stringify(S));if(manual)toast('Backed up to Google Drive')}
+  catch(e){S.drive.err=e.message||'Backup failed';localStorage.setItem(KEY,JSON.stringify(S));if(manual)toast('Drive backup failed: '+S.drive.err)}
+  gdBusy=false;renderDrive();renderBackup()}
+async function driveConnect(){
+  const url=$('gdUrl').value.trim();if(!/^https:\/\/script\.google(usercontent)?\.com\/.+/.test(url))return toast('Paste the Web app URL from Apps Script (it starts with https://script.google.com/macros/s/ and ends in /exec)');
+  if(!S.driveSetup?.key)return toast('Tap Copy script first, then paste and deploy it');
+  S.driveSetup.url=url;renderDrive('Checking the script…');
+  try{const j=await gdCall('ping');S.drive={url,key:S.driveSetup.key,auto:true,folder:j.url,last:null,err:''};delete S.driveSetup;localStorage.setItem('pj.driveDirty','1');save();toast('Connected to Google Drive');driveBackup(true)}
+  catch(e){renderDrive();toast('Could not connect: '+(e.message==='Failed to fetch'?'check the URL and that access is set to Anyone':e.message))}}
+async function driveCopyScript(){
+  S.driveSetup??={key:gdKey()};save();
+  let code;try{const r=await fetch('tools/drive-backup.gs',{cache:'no-cache'});if(!r.ok)throw 0;code=(await r.text()).replace('__KEY__',S.driveSetup.key)}catch(e){return toast('Could not load the script: open the app from its website')}
+  try{await navigator.clipboard.writeText(code);toast('Script copied. Paste it in Apps Script.')}catch(e){const t=document.createElement('textarea');t.value=code;document.body.append(t);t.select();document.execCommand('copy');t.remove();toast('Script copied. Paste it in Apps Script.')}}
+async function driveList(){
+  const box=$('gdFiles');box.hidden=false;box.innerHTML='<p class="note">Loading your Drive backups…</p>';
+  try{const j=await gdCall('list');box.innerHTML=j.files.length?`<div class="scroll"><table><thead><tr><th class="l">Backup</th><th>Saved</th><th>Size</th><th></th></tr></thead><tbody>${j.files.slice(0,30).map(f=>`<tr><td class="l">${esc(f.name.replace('trade-journal-backup-','').replace('.json',''))}</td><td>${esc(ago(f.updated))}</td><td>${(f.size/1024).toFixed(0)} KB</td><td><button class="btn alt sm" data-gdget="${esc(f.id)}" data-name="${esc(f.name)}">Restore…</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="note">No backups in Drive yet.</p>'}
+  catch(e){box.innerHTML=`<p class="down">${esc(e.message)}</p>`}}
+async function driveGet(id,name){toast('Loading backup from Drive…');try{const j=await gdCall('get',{id});$('gdFiles').hidden=true;backupPreview(j.data,name+' (Google Drive)');toast('Loaded: check it below, then tap Restore')}catch(e){toast('Could not load it: '+e.message)}}
+function renderDrive(busy){
+  const d=S.drive;$('gdOn').hidden=!d;$('gdSetup').hidden=!!d;if(!d){$('gdStatus').textContent='Not set up.';$('gdFiles').hidden=true;return}
+  $('gdAuto').checked=d.auto!==false;$('gdFolder').hidden=!d.folder;if(d.folder)$('gdFolder').href=d.folder;
+  const dirty=localStorage.getItem('pj.driveDirty');
+  $('gdStatus').innerHTML=busy?esc(busy):d.err?`<span class="down">Last attempt failed: ${esc(d.err)}</span>${d.last?` Last good backup ${esc(ago(d.last))}.`:''}`:
+    d.last?`Connected. Last backup ${esc(ago(d.last))} (${esc(new Date(d.last).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'}))})${dirty&&d.auto!==false?' · newer changes will be saved shortly':''}.`:'Connected. No backup yet.'}
+function renderSettings(){renderBackup();renderDrive();
   $('pfTable').innerHTML=`<thead><tr><th>Name</th><th>Broker</th><th>Trades</th><th></th></tr></thead><tbody>`+S.ports.map(p=>`<tr><td><input data-pfname="${esc(p.id)}" value="${esc(p.name)}" style="min-height:38px;padding:6px 8px" aria-label="Portfolio name"></td><td>${esc(BROKERS[p.broker]?.name)}</td><td>${p.trades.length}</td><td>${S.ports.length>1?`<button class="btn alt sm" data-pfdel="${esc(p.id)}">Delete</button>`:''}</td></tr>`).join('')+'</tbody>';
   $('benchCfg').innerHTML=`<thead><tr><th>Show</th><th class="l">Benchmark</th><th class="l">Scheme code</th><th class="l">Fund used</th><th>Latest NAV</th><th></th></tr></thead><tbody>`+
    S.bench.map(b=>{const v=b.code&&loadNav(b.code),last=v?.d?.[v.d.length-1];return`<tr><td><input type="checkbox" data-on="${esc(b.id)}" ${b.on?'checked':''} style="width:auto;min-height:0" aria-label="Show ${esc(b.name)}"></td><td class="l">${esc(b.name)}</td><td class="l"><input data-code="${esc(b.id)}" value="${esc(b.code)}" inputmode="numeric" style="width:110px;min-height:36px;padding:6px" aria-label="Scheme code for ${esc(b.name)}"></td><td class="l"><small>${esc(v?.name||'not loaded')}</small></td><td>${last?inr(last[1],2)+'<br><small class="mute">'+esc(fmtD(last[0]))+'</small>':'—'}</td><td>${b.custom?`<button class="btn alt sm" data-rmb="${esc(b.id)}">Remove</button>`:''}</td></tr>`}).join('')+'</tbody>';
@@ -1461,6 +1525,12 @@ $('csvImport').onclick=()=>importCSV($('csvIn').value,$('csvReplace').checked);
 $('csvFile').onchange=async e=>{const f=e.target.files[0];if(f){$('csvIn').value=await f.text();e.target.value=''}};
 $('exportCsv').onclick=()=>exportTrades(true);$('tradesCsv').onclick=()=>exportTrades(false);$('closedCsv').onclick=exportClosed;$('posCsv').onclick=exportPositions;$('posImportOpen').onclick=()=>{const b=$('posImportBox');b.hidden=!b.hidden;if(!$('piDate').value)$('piDate').value=today();if(!b.hidden)b.scrollIntoView({block:'nearest'})};
 $('piImport').onclick=async()=>{const f=$('piFile').files[0];const txt=f?await f.text():$('piPaste').value;if(!txt.trim())return toast('Choose a CSV file or paste the rows');importPositions(txt)};$('fundCsvOut').onclick=exportFunds;$('ledgerCsv').onclick=exportLedger;$('statsCsv').onclick=exportStats;
+$('gdCopy').onclick=driveCopyScript;$('gdConnect').onclick=driveConnect;$('gdNow').onclick=()=>driveBackup(true);$('gdList').onclick=driveList;
+$('gdAuto').onchange=e=>{S.drive.auto=e.target.checked;save();renderDrive();if(e.target.checked)driveBackup(false)};
+$('gdOff').onclick=async()=>{if(await ask('Stop backing up to Google Drive? Backups already in Drive stay there.')){delete S.drive;save();renderDrive();toast('Disconnected')}};
+$('gdFiles').addEventListener('click',e=>{const b=e.target.closest('[data-gdget]');if(b)driveGet(b.dataset.gdget,b.dataset.name)});
+addEventListener('online',()=>driveBackup(false));document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){clearTimeout(gdTimer);driveBackup(false)}});
+setTimeout(()=>driveBackup(false),3000);
 $('exportJson').onclick=backupDownload;$('importJson').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)backupPick(f)};$('bkGo').onclick=backupRestore;$('bkCancel').onclick=()=>{BK=null;$('bkPreview').hidden=true};$('bkUndo').onclick=backupUndo;
 $('wipe').onclick=async()=>{if(await ask('Delete all portfolios, trades, funds, diary and prices from this browser? A safety copy is kept so you can undo this from Backup & restore.')){keepUndo('delete');S.ports=[newPort('Main','main')];S.cur='main';S.prices={};S.sample=false;save();render();toast('All data deleted')}};
 new ResizeObserver(()=>{if(!C)return;if($('dash').classList.contains('on'))drawChart();if($('stats').classList.contains('on'))drawTradeBars(C.closed.filter(c=>c.cost>0));if($('daily').classList.contains('on'))drawDaily()}).observe(document.body);
