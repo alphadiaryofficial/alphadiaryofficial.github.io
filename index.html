@@ -390,13 +390,14 @@ const DEFAULT_BENCH=[
 // Broker rates (from each broker's pricing page, checked 21 Dec 2026).
 // del/intra: brokerage per executed order = lower of flat ₹ and pct %, at least min ₹. dp: per scrip per sell day, incl. GST.
 const BROKERS={
-  zerodha:{name:'Zerodha',del:{},intra:{flat:20,pct:.03},dp:15.34,info:'Delivery free. Intraday ₹20 or 0.03%, whichever is lower. DP ₹15.34 per scrip sold (₹3.5 CDSL + ₹9.5 Zerodha + GST).'},
   dhan:{name:'Dhan',del:{},intra:{flat:20,pct:.03},dp:14.75,info:'Delivery free. Intraday ₹20 or 0.03%, whichever is lower. DP ₹12.50 + GST = ₹14.75 per scrip sold.'},
+  zerodha:{name:'Zerodha',del:{},intra:{flat:20,pct:.03},dp:15.34,info:'Delivery free. Intraday ₹20 or 0.03%, whichever is lower. DP ₹15.34 per scrip sold (₹3.5 CDSL + ₹9.5 Zerodha + GST).'},
   fyers:{name:'Fyers',del:{flat:20,pct:.3},intra:{flat:20,pct:.03},dp:14.75,info:'Delivery ₹20 or 0.3%, intraday ₹20 or 0.03%, whichever is lower. DP ₹12.50 + GST = ₹14.75 per scrip sold (₹3.5 CDSL + ₹9 Fyers).'},
   groww:{name:'Groww',del:{flat:20,pct:.1,min:5},intra:{flat:20,pct:.1,min:5},dp:23.6,dpMin:100,info:'₹20 or 0.1% per order, whichever is lower, minimum ₹5. DP ₹20 + GST = ₹23.60 per scrip sold (₹3.5 CDSL + ₹16.5 Groww), ₹0 when the sale is under ₹100.'},
   angel:{name:'Angel One',del:{flat:20,pct:.1,min:5},intra:{flat:20,pct:.1,min:5},dp:23.6,info:'₹20 or 0.1% per order, whichever is lower, minimum ₹5 (₹0 up to ₹500 brokerage in the first 30 days, not modelled). DP ₹20 + GST = ₹23.60 per scrip sold (₹3.5 CDSL + ₹16.5 Angel One).'},
   custom:{name:'Custom rates',info:'Enter your own brokerage and DP charge below.'}
 };
+const DEFAULT_BROKER='dhan';
 const STAT={stt:.001,sttIntraSell:.00025,nse:.0000307,bse:.0000375,sebi:1e-7,stamp:.00015,stampIntra:.00003,gst:.18};
 const CHG_PARTS=[['brk','Brokerage'],['stt','STT'],['txn','Exchange transaction'],['sebi','SEBI fee'],['stamp','Stamp duty'],['gst','GST'],['dp','DP charges']];
 
@@ -441,7 +442,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
 // ---------- state ----------
 let S;
-const newPort=(name,id)=>({id:id||'p'+uid(),name,broker:'zerodha',rates:null,trades:[],funds:[],xch:[],diary:[]});
+const newPort=(name,id)=>({id:id||'p'+uid(),name,broker:DEFAULT_BROKER,rates:null,trades:[],funds:[],xch:[],diary:[]});
 function load(v){
   if(v===undefined){try{v=JSON.parse(localStorage.getItem(KEY))}catch(e){v=null}}
   S=v;
@@ -450,7 +451,7 @@ function load(v){
   if(S.trades&&!S.ports){// v1 data: one list of trades
     const p=newPort('Main','main');p.trades=S.trades.map(t=>({...t,exch:t.exch||'NSE',chg:+t.chg>0?+t.chg:null}));S.ports=[p];S.cur='main';delete S.trades;}
   S.ports??=[newPort('Main','main')];if(!S.ports.length)S.ports.push(newPort('Main','main'));
-  for(const p of S.ports){p.trades??=[];p.funds??=[];p.xch??=[];p.diary??=[];p.broker??='zerodha'}
+  for(const p of S.ports){p.trades??=[];p.funds??=[];p.xch??=[];p.diary??=[];p.broker??=DEFAULT_BROKER;if(!p.brokerSet&&p.broker==='zerodha')p.broker=DEFAULT_BROKER}
   if(!S.ports.find(p=>p.id===S.cur))S.cur=S.ports[0].id;
   S.prices??={};S.bench??=[];S.view??='cards';
   for(const b of DEFAULT_BENCH)if(!S.bench.find(x=>x.id===b.id))S.bench.push({id:b.id,name:b.name,code:b.code,on:true});
@@ -514,7 +515,7 @@ function xirr(flows){// flows: [{date,amt}]
 }
 
 // ---------- charges ----------
-const ratesOf=(port,id)=>{id=id||port.broker;return id==='custom'?(port.rates||{del:{},intra:{},dp:0}):BROKERS[id]||BROKERS.zerodha};
+const ratesOf=(port,id)=>{id=id||port.broker;return id==='custom'?(port.rates||{del:{},intra:{},dp:0}):BROKERS[id]||BROKERS[DEFAULT_BROKER]};
 function brokerage(rule,v){if(!rule)return 0;let x=Infinity;if(rule.pct!=null&&rule.pct!=='')x=v*rule.pct/100;if(rule.flat!=null&&rule.flat!=='')x=Math.min(x,+rule.flat);if(x===Infinity)return 0;if(rule.min)x=Math.max(x,Math.min(rule.min,v));return x}
 function chargesFor(trades,R){
   const day={};for(const t of trades){const k=t.sym+'|'+t.date;(day[k]??={B:0,S:0,sv:0,dp:false});day[k][t.side[0]]+=+t.qty;if(t.side==='SELL')day[k].sv+=t.qty*t.price}
@@ -735,7 +736,7 @@ function renderCharges(){
   $('chgKpis').innerHTML=kpiHtml([['Total charges',cmp(tot),'down','all time'],['Taxes & exchange',cmp(stock),'',`STT ${cmp(C.parts.stt)} · stamp ${cmp(C.parts.stamp)}`],['Broker-related',cmp(C.parts.brk+C.parts.dp+C.xchTot),'',`brokerage ${cmp(C.parts.brk)} · DP ${cmp(C.parts.dp)}`],['Booked P&L after charges',cmp(C.realised-C.xchTot),cls(C.realised-C.xchTot),`${cmp(C.realisedGross)} before · charges are ${C.realisedGross>0?pct(Math.max(0,C.realisedGross-(C.realised-C.xchTot))/C.realisedGross).replace('+',''):'—'} of it`]]);
   const rows=[...CHG_PARTS.map(([k,n])=>[n,C.parts[k]]),...(C.manualChg?[['Entered by hand on trades',C.manualChg]]:[]),...Object.entries(p.xch.reduce((m,x)=>(m[x.type]=(m[x.type]||0)+(+x.amt),m),{})).map(([k,v])=>[k+' (other)',v])];
   $('chgTable').innerHTML=`<thead><tr><th>Charge</th><th>Amount</th><th>Share</th></tr></thead><tbody>${rows.map(([n,v])=>`<tr><td>${esc(n)}</td><td>${inr(v,2)}</td><td>${tot?(v/tot*100).toFixed(1)+'%':'—'}</td></tr>`).join('')}</tbody><tfoot><tr><td>Total</td><td>${inr(tot,2)}</td><td>100%</td></tr></tfoot>`;
-  const ids=['zerodha','dhan','fyers','groww','angel'],auto=p.trades.filter(t=>nz(t.chg)==null);
+  const ids=['dhan','zerodha','fyers','groww','angel'],auto=p.trades.filter(t=>nz(t.chg)==null);
   const per=ids.map(id=>[id,Object.values(chargesFor(auto,BROKERS[id])).reduce((s,c)=>s+c.total,0)]),mx=Math.max(1,...per.map(x=>x[1])),lo=Math.min(...per.map(x=>x[1]));
   $('brokerBars').innerHTML=auto.length?per.map(([id,v],i)=>`<div class="bar ${id===p.broker?'me':''}"><span class="n">${esc(BROKERS[id].name)}${id===p.broker?' (yours)':''}</span><div class="t"><div class="f" style="left:0;width:${v/mx*100}%;background:${COLORS[i]}"></div></div><span class="v">${cmp(v)}${v===lo?' <small class="up">lowest</small>':''}</span></div>`).join(''):'<p class="mute">Add trades to compare.</p>';
   const X=[...p.xch].sort((a,b)=>a.date>b.date?-1:1);
@@ -979,7 +980,7 @@ $('fundForm').addEventListener('submit',e=>{e.preventDefault();const amt=+$('fd_
 $('fundTable').addEventListener('click',async e=>{const b=e.target.closest('[data-delf]');if(b&&await ask('Delete this entry?')){P().funds=P().funds.filter(f=>f.id!==b.dataset.delf);save();render()}});
 $('fundImport').onclick=()=>importFunds($('fundCsv').value);
 // charges
-$('brokerSel').onchange=e=>{const p=P();if(e.target.value==='custom'&&!p.rates){const b=BROKERS[p.broker]||BROKERS.zerodha;p.rates={del:{...b.del},intra:{...b.intra},dp:b.dp}}p.broker=e.target.value;save();render();toast('Charges now use '+BROKERS[p.broker].name)};
+$('brokerSel').onchange=e=>{const p=P();if(e.target.value==='custom'&&!p.rates){const b=BROKERS[p.broker]||BROKERS[DEFAULT_BROKER];p.rates={del:{...b.del},intra:{...b.intra},dp:b.dp}}p.broker=e.target.value;p.brokerSet=true;save();render();toast('Charges now use '+BROKERS[p.broker].name)};
 $('customRates').addEventListener('change',()=>setTimeout(()=>{const r=P().rates;r.del={flat:nz($('cr_df').value),pct:nz($('cr_dp').value)};r.intra={flat:nz($('cr_if').value),pct:nz($('cr_ip').value)};r.dp=nz($('cr_dpc').value)||0;save();render()}));
 $('xchForm').addEventListener('submit',e=>{e.preventDefault();const amt=+$('xc_amt').value;if(!(amt>0))return toast('Enter an amount');dropSample();P().xch.push({id:uid(),date:$('xc_date').value,type:$('xc_type').value,amt,note:$('xc_note').value.trim()});save();render();$('xc_amt').value='';$('xc_note').value='';toast('Charge added')});
 $('xchTable').addEventListener('click',async e=>{const b=e.target.closest('[data-delx]');if(b&&await ask('Delete this charge?')){P().xch=P().xch.filter(x=>x.id!==b.dataset.delx);save();render()}});
@@ -998,7 +999,7 @@ $('cal').addEventListener('click',e=>{const b=e.target.closest('[data-day]');if(
 $('calPrev').onclick=()=>{calM=calM[1]?[calM[0],calM[1]-1]:[calM[0]-1,11];renderDiary()};
 $('calNext').onclick=()=>{calM=calM[1]<11?[calM[0],calM[1]+1]:[calM[0]+1,0];renderDiary()};
 // settings
-$('pfAdd').onclick=()=>{const n=$('pfNew').value.trim();if(!n)return toast('Type a name');const p=newPort(n);p.broker=P().broker;S.ports.push(p);S.cur=p.id;save();$('pfNew').value='';render();toast('Added '+n)};
+$('pfAdd').onclick=()=>{const n=$('pfNew').value.trim();if(!n)return toast('Type a name');const p=newPort(n);p.broker=P().broker;p.brokerSet=P().brokerSet;S.ports.push(p);S.cur=p.id;save();$('pfNew').value='';render();toast('Added '+n)};
 $('pfTable').addEventListener('change',e=>{const i=e.target.closest('[data-pfname]');if(i&&i.value.trim()){S.ports.find(p=>p.id===i.dataset.pfname).name=i.value.trim();save();setTimeout(render)}});
 $('pfTable').addEventListener('click',async e=>{const b=e.target.closest('[data-pfdel]');if(!b)return;const p=S.ports.find(x=>x.id===b.dataset.pfdel);
   if(await ask(`Delete portfolio "${p.name}" with its ${p.trades.length} trades, funds and diary? This can't be undone.`)){S.ports=S.ports.filter(x=>x!==p);if(S.cur===p.id)S.cur=S.ports[0].id;save();render()}});
