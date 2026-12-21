@@ -343,7 +343,7 @@ dialog::backdrop{background:#1b1f3b66}
   </div>
   <div class="card" style="margin-bottom:16px">
     <div class="row" style="justify-content:space-between"><h3 style="margin:0">Top performers</h3>
-      <select id="topBy" style="width:auto;min-height:38px;padding:6px 8px" aria-label="Rank by"><option value="pnl">P&amp;L (₹)</option><option value="ret">% return</option><option value="r">R multiple</option><option value="hold">Fastest gain per day</option><option value="worst">Biggest losses</option></select></div>
+      <select id="topBy" style="width:auto;min-height:38px;padding:6px 8px" aria-label="Rank by"><option value="rr">R:R</option><option value="pnl">P&amp;L (₹)</option><option value="ret">% return</option><option value="hold">Fastest gain per day</option><option value="worst">Biggest losses</option></select></div>
     <div id="topBox" style="margin-top:10px"></div>
   </div>
   <div class="card">
@@ -898,11 +898,15 @@ function renderStats(){
     row('Largest win',st.best&&st.best.pnl>0?`+${inr(st.best.pnl)} · ${esc(st.best.sym)}`:'—','up'),
     row('Largest loss',st.worst&&st.worst.pnl<0?`${inr(st.worst.pnl)} · ${esc(st.worst.sym)}`:'—','down'),
     row('Current streak',st.streak?`${Math.abs(st.streak)} ${st.streak>0?'win':'loss'}${Math.abs(st.streak)>1?(st.streak>0?'s':'es'):''}`:'—',st.streak>0?'up':st.streak<0?'down':'')].join('');
-  const by=$('topBy').value,val={pnl:c=>c.pnl,ret:c=>c.ret,r:c=>c.r,hold:c=>c.pnl>0?c.pnl/Math.max(1,c.hold):null,worst:c=>c.pnl<0?-c.pnl:null}[by];
-  const top=cl.filter(c=>val(c)!=null).sort((a,b)=>val(b)-val(a)).slice(0,5);
-  const show=c=>by==='ret'?pct(c.ret,2):by==='r'?(c.r>0?'+':'')+c.r.toFixed(2)+'R':by==='hold'?inr(c.pnl/Math.max(1,c.hold))+' / day':inr(c.pnl);
-  $('topBox').innerHTML=top.length?top.map((c,i)=>`<div class="toprow"><span class="rk">${i+1}</span><span><b>${esc(c.sym)}</b><br><small class="mute">${esc(fmtD(c.entry))} → ${esc(fmtD(c.date))} · ${Math.round(c.hold)} days · ${inr(c.pnl)}</small></span><b class="${cls(by==='worst'?-1:c.pnl)}">${show(c)}</b></div>`).join(''):
-    `<p class="mute" style="text-align:center;margin:12px 0">${cl.length?(by==='r'?'Set stop losses on your buys to rank by R.':'No trades to show.'):'Appears after your first closed trade.'}</p>`;
+  // R:R achieved = gain ÷ the risk you took (buy price − stop loss). Open positions use today's price.
+  const by=$('topBy').value,items=[...cl.map(c=>({...c,open:0})),...C.holds.map(h=>({sym:h.sym,entry:h.first,date:null,hold:days(h.first,today()),pnl:h.pnl,ret:h.ret,r:h.curR,open:1}))];
+  const val={rr:c=>c.r>0?c.r:null,pnl:c=>c.pnl,ret:c=>c.ret,hold:c=>c.pnl>0?c.pnl/Math.max(1,c.hold):null,worst:c=>c.pnl<0?-c.pnl:null}[by];
+  const pool=by==='rr'?items:items.filter(c=>!c.open),top=pool.filter(c=>val(c)!=null&&isFinite(val(c))).sort((a,b)=>val(b)-val(a)).slice(0,5);
+  const rrTxt=r=>r>=0?r.toFixed(2)+' : 1':'−'+Math.abs(r).toFixed(2)+'R';
+  const show=c=>by==='rr'?rrTxt(c.r):by==='ret'?pct(c.ret,2):by==='hold'?inr(c.pnl/Math.max(1,c.hold))+' / day':inr(c.pnl);
+  const noSL=items.filter(c=>c.r==null).length;
+  $('topBox').innerHTML=top.length?top.map((c,i)=>`<div class="toprow"><span class="rk">${i+1}</span><span><b>${esc(c.sym)}</b>${c.open?' <span class="pill BUY" style="font-size:11px">open</span>':''}<br><small class="mute">${esc(fmtD(c.entry))} → ${c.open?'now':esc(fmtD(c.date))} · ${Math.round(c.hold)} days · ${inr(c.pnl)}${by==='rr'?' · '+pct(c.ret,1):''}</small></span><b class="${cls(by==='worst'?-1:by==='rr'?c.r:c.pnl)}">${show(c)}</b></div>`).join('')+(by==='rr'&&noSL?`<p class="note">${noSL} trade${noSL>1?'s':''} without a stop loss ${noSL>1?'are':'is'} left out: R:R needs the risk you took.</p>`:''):
+    `<p class="mute" style="text-align:center;margin:12px 0">${!cl.length&&by!=='rr'||!items.length?'Appears after your first closed trade.':by==='rr'?'Set a stop loss on your buys to rank them by R:R.':'No trades to show.'}</p>`;
   $('tradeBarsNote').textContent=cl.length?`${cl.length} closed trades in order, after charges, then ${C.holds.length} open positions as light bars at the end.`:'';
   drawTradeBars(cl);
   const m={};for(const c of cl){const k=c.date.slice(0,7);m[k]=(m[k]||0)+c.pnl}
