@@ -18,7 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "history"
 META = OUT / "meta.json"
-SERIES = {"EQ", "BE", "BZ", "SM", "ST", "SZ"}  # equities, ETFs and SME; not bonds or G-secs
+SERIES = {"EQ", "BE", "BZ", "SM", "ST", "SZ", "RR"}  # equities, ETFs, SME and REITs; not bonds or G-secs
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130 Safari/537.36"
 MON = ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"]
 

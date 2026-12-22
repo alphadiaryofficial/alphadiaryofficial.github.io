@@ -1778,7 +1778,7 @@ async function syncPrices(manual){
       const rec={p,d,t,src:'sheet',c:ci>=0?pctNum(row[ci]):null};
       const ex=ei>=0?(row[ei]||'').trim().toUpperCase():'';
       if(ex.startsWith('INDEX')){idx.push({sym,name:ni>=0&&row[ni]?.trim()||sym.replace(/_/g,' '),p,c:rec.c});continue}
-      S.prices[sym]=rec;if(ex)S.prices[ex+':'+sym]=rec;
+      S.prices[sym]=rec;if(ex&&!ex.includes(':'))S.prices[ex+':'+sym]=rec;
       n++;
     }
     S.indices=idx;S.indicesAt=Date.now();

@@ -48,9 +48,13 @@ if etf_file.exists():
         if sym and sym not in out:
             u = " ".join(r.get("Underlying Asset", "").split()).split(" - ")[0].split("- ")[0].strip()[:48]
             out[sym] = (u if "ETF" in u.upper() or "BEES" in u.upper() else f"ETF: {u or r.get('SecurityName', '')}").replace("|", "/")
+reit_file = tools / "reits.csv"
+if reit_file.exists():
+    for r in csv.DictReader(io.StringIO(reit_file.read_text(encoding="utf-8"))):
+        out.setdefault(r["Symbol"], r["Name"] if "REIT" in r["Name"].upper() else r["Name"] + " (REIT)")
 body = "\n".join(f"{s}|{n}" for s, n in sorted(out.items()))
 dest = Path(__file__).resolve().parent.parent / "nse-symbols.js"
-dest.write_text("// NSE listed equities and ETFs (SYMBOL|Name), from NSE EQUITY_L.csv and eq_etfseclist.csv.\n"
+dest.write_text("// NSE listed equities, ETFs and REITs (SYMBOL|Name), from NSE EQUITY_L.csv, eq_etfseclist.csv and tools/reits.csv.\n"
                 "// Regenerate with: python3 tools/update-nse-symbols.py\n"
                 f"window.NSE_SYMBOLS={json.dumps(body, ensure_ascii=False)};\n", encoding="utf-8")
 print(f"Wrote {len(out)} symbols to {dest}")

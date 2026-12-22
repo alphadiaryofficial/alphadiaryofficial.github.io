@@ -16,10 +16,17 @@ INDICES = [  # (symbol, Google Finance exchange, display name)
     ("NIFTY_BANK", "INDEXNSE", "Nifty Bank"),
     ("NIFTY_IT", "INDEXNSE", "Nifty IT"),
     ("NIFTY_NEXT_50", "INDEXNSE", "Nifty Next 50"),
-    ("NIFTY_MIDCAP_100", "INDEXNSE", "Nifty Midcap 100"),
-    ("NIFTY_SMLCAP_100", "INDEXNSE", "Nifty Smallcap 100"),
     ("NIFTY_500", "INDEXNSE", "Nifty 500"),
-    ("INDIAVIX", "INDEXNSE", "India VIX"),
+    ("INDIA_VIX", "INDEXNSE", "India VIX"),
+    # Google Finance's names for the mid and small cap indices vary; rows it
+    # doesn't know show "Check symbol" and the app skips them.
+    ("NIFTY_MIDCAP_100", "INDEXNSE", "Nifty Midcap 100"),
+    ("NIFTY_MIDCAP_150", "INDEXNSE", "Nifty Midcap 150"),
+    ("NIFTY_SMLCAP_100", "INDEXNSE", "Nifty Smallcap 100"),
+    ("NIFTY_SMALLCAP_100", "INDEXNSE", "Nifty Smallcap 100"),
+    ("NIFTY_SMLCAP_250", "INDEXNSE", "Nifty Smallcap 250"),
+    ("BSE-MIDCAP", "INDEXBOM", "BSE Midcap"),
+    ("BSE-SMLCAP", "INDEXBOM", "BSE Smallcap"),
 ]
 # Every Nifty 500 stock (tools/nifty500.csv, from NSE's official index list), so one shared sheet covers most portfolios.
 import csv, os
@@ -40,7 +47,8 @@ N500_SYMS = [s for s, _ in N500]
 STOCKS = N500_SYMS + sorted(set(ALL_EQ) - set(N500_SYMS) - set(ETFS))
 NAMES.update(ETFS)
 STOCKS += sorted(set(ETFS) - set(STOCKS))
-STOCK_ROWS = len(STOCKS) + 100  # room to add more symbols below
+# REITs: Google Finance only knows them by BSE code, so Exchange holds the full ticker (BOM:542602)
+REITS = [(r["Symbol"], "BOM:" + r["BSE code"], r["Name"]) for r in _rows("reits.csv")]
 INDIGO, IDX_FILL, ALT_FILL = "4F46E5", "EEF0FF", "F6F7FC"
 
 wb = Workbook(); ws = wb.active; ws.title = "Prices"
@@ -50,12 +58,13 @@ for c in ws[1]:
     c.alignment = Alignment(horizontal="center", vertical="center")
 ws.row_dimensions[1].height = 24
 thin = Side(style="thin", color="E2E5F1")
-rows = [(s, e, n) for s, e, n in INDICES] + [(s, "NSE", NAMES[s]) for s in STOCKS]
-rows += [(None, None, None)] * (STOCK_ROWS - len(STOCKS))
+STOCKS = [s for s in STOCKS if s not in {r[0] for r in REITS}]
+rows = [(s, e, n) for s, e, n in INDICES] + [(s, "NSE", NAMES[s]) for s in STOCKS] + REITS
+rows += [(None, None, None)] * 100
 last = len(rows) + 1
 for r, (sym, ex, name) in enumerate(rows, start=2):
     ws.cell(r, 1, sym); ws.cell(r, 2, ex)
-    tk = f'IF(B{r}="","NSE",B{r})&":"&TRIM(A{r})'
+    tk = f'IF(ISNUMBER(SEARCH(":",B{r})),B{r},IF(B{r}="","NSE",B{r})&":"&TRIM(A{r}))'
     ws.cell(r, 3, f'=IF(A{r}="","",IFERROR(GOOGLEFINANCE({tk},"price"),""))').number_format = '#,##0.00'
     ws.cell(r, 4, f'=IF(C{r}="","",IFERROR(GOOGLEFINANCE({tk},"changepct")/100,""))').number_format = '+0.00%;-0.00%;0.00%'
     ws.cell(r, 5, f'=IF(OR(C{r}="",D{r}=""),"",C{r}/(1+D{r}))').number_format = '#,##0.00'
@@ -73,7 +82,7 @@ for c in range(1, 9):
 ws["H2"] = "=NOW()"; ws["H2"].number_format = "dd-mmm-yyyy hh:mm"
 for col, w in zip("ABCDEFGH", [20,11,12,11,12,34,14,18]): ws.column_dimensions[col].width = w
 ws.freeze_panes = "A2"
-dv = DataValidation(type="list", formula1='"NSE,BOM,INDEXNSE,INDEXBOM"', allow_blank=True)
+dv = DataValidation(type="list", formula1='"NSE,BOM,INDEXNSE,INDEXBOM"', allow_blank=True, showErrorMessage=False)
 ws.add_data_validation(dv); dv.add(f"B2:B{last}")
 rng = lambda col: f"{col}2:{col}{last}"
 ws.conditional_formatting.add(rng("D"), CellIsRule(operator="greaterThan", formula=["0"], font=Font(color="047857", bold=True)))
@@ -89,6 +98,7 @@ lines = [("Live price sheet for your trade journal",1),("",0),
 ("3. Every NSE-listed stock and ETF is already listed: Nifty 500 first, then the other stocks A–Z, then ETFs A–Z. To add a new listing, type its NSE symbol in column A of an empty row at the bottom. Columns C–G fill in by themselves.",0),
 ("   With about 3,000 rows, the sheet can take a few minutes to fill after opening, and a few rows may briefly show 'Check symbol' while Google catches up.",0),
 ("4. Leave Exchange as NSE. For a BSE-only stock, choose BOM and type its BSE code (e.g. 500325) as the symbol.",0),
+("   REITs are near the bottom: Google Finance knows them only by BSE code, so their Exchange cell holds the full ticker (e.g. BOM:542602) and the Symbol stays the NSE name the app uses.",0),
 ("5. Any row showing 'Check symbol' has a ticker Google Finance doesn't recognise: check the symbol on nseindia.com.",0),
 ("",0),
 ("Connect it to the app",2),
