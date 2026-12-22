@@ -347,7 +347,7 @@ html[data-theme=dark] .bsteps li::before{background:#7c6cf2}
 .hmore{margin-top:14px}.hmore summary{font-size:14px}
 .pvsum{background:var(--p3);border-radius:14px;padding:12px 14px;margin:6px 0 10px;line-height:1.5}.pvsum>b:first-child{font-size:20px}
 .pvlist{display:grid;gap:4px;margin-bottom:4px}.pvlist>div{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto;column-gap:10px;align-items:center;padding:8px 2px;border-bottom:1px solid var(--line);font-size:14px}
-.pvlist .pill{grid-row:span 2}.pvlist b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pvlist em{font-style:normal;font-variant-numeric:tabular-nums;text-align:end}.pvlist small{grid-column:2/4;color:var(--mute);font-size:12.5px}
+.pvlist .pill{grid-row:span 2}.pill.appd{background:var(--p2);color:var(--pt)}.pvlist b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pvlist em{font-style:normal;font-variant-numeric:tabular-nums;text-align:end}.pvlist small{grid-column:2/4;color:var(--mute);font-size:12.5px}
 .pvnotes{margin:10px 0;padding-left:20px;font-size:14px;line-height:1.55;color:var(--mute)}.pvnotes .warn{color:var(--down)}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -1871,23 +1871,37 @@ function exportDaily(){const D=dl();if(!D||!D.rows.length)return toast('No daily
   const f=v=>v==null||v===''?'':typeof v==='number'?String(Math.round(v*100)/100):csvCell(v);
   const txt=[DL_COLS.map(c=>csvCell(c[0])).join(','),...D.rows.map(r=>DL_COLS.map(c=>f(c[1](r))).join(','))].join('\n')+'\n';
   download(`daily-report-${P().name.replace(/[^\w-]+/g,'-')}-${today()}.csv`,txt,'text/csv');toast(`Downloaded ${D.rows.length} days`)}
-function importDaily(txt){
-  const rows=fromHeader(parseCSV(txt),[['date','day'],['value','exposure','m2m','p&l','pnl','cash','assets','unreal','realis']]);if(rows.length<2)return toast('Need a header row and at least one day');
+function parseDaily(txt){
+  const rows=fromHeader(parseCSV(txt),[['date','day'],['value','exposure','m2m','p&l','pnl','cash','assets','unreal','realis']]);if(rows.length<2)return{err:'Need a header row and at least one day'};
   const h=rows[0].map(x=>x.trim().toLowerCase().replace(/\s+/g,' ')),find=(...names)=>{for(const exact of[true,false])for(const n of names){const i=h.findIndex(x=>!x.includes('%')&&(exact?x===n:x.includes(n)));if(i>=0)return i}return -1};
   const ci={d:find('date','day'),value:find('current value','market value','holding value','holdings value','value'),cost:find('exposure','invested','cost','buy value'),m2m:find('m2m','unrealised','unrealized','mtm'),booked:find('booked','realised','realized'),total:find('total p&l','total pnl','total profit','net p&l','total'),cash:find('cash','balance','available'),assets:find('assets','net worth','account value','portfolio value')};
-  if(ci.d<0)return toast('Could not find a Date column');
-  if(Object.entries(ci).every(([k,i])=>k==='d'||i<0))return toast('Could not find any value columns (Current value, M2M, Assets…)');
+  if(ci.d<0)return{err:'Could not find a Date column.'};
+  if(Object.entries(ci).every(([k,i])=>k==='d'||i<0))return{err:'Could not find any value columns (Current value, M2M, Assets…).'};
   const g=(r,i)=>{if(i<0)return null;const t=String(r[i]??'').trim().replace(/[₹,\s]/g,'').replace(/^\((.*)\)$/,'-$1').replace('−','-');return t===''||!isFinite(+t)?null:+t};
   const out=new Map();let bad=0;
   for(const r of rows.slice(1)){const d=parseDate(r[ci.d]||'');if(!d){bad++;continue}const x={d};for(const k of['value','cost','m2m','booked','total','cash','assets'])x[k]=g(r,ci[k]);
     if(['value','cost','m2m','booked','total','cash','assets'].every(k=>x[k]==null)){bad++;continue}out.set(d,x)}
-  if(!out.size)return toast('No valid rows found');
-  const p=P(),m=new Map((p.dlImp||[]).map(x=>[x.d,x]));for(const[d,x]of out)m.set(d,x);
-  p.dlImp=[...m.values()].sort((a,b)=>a.d<b.d?-1:1);p.dlImpOver=$('dlOverride').checked;save();DL=null;
-  $('dlPaste').value='';$('dlFile').value='';render();
-  const cover=new Set((computeDaily(p)?.rows||[]).map(r=>r.d)),fresh=[...out.keys()].filter(d=>!cover.has(d)).length;
-  toast(`Imported ${out.size} days`+(p.dlImpOver?'':` (${fresh} new, ${out.size-fresh} already worked out by the app)`)+(bad?`, skipped ${bad} rows`:''));
-}
+  const cols=Object.entries(ci).filter(([k,i])=>k!=='d'&&i>=0).map(([k])=>k);
+  return{out,bad,cols}}
+const DLK={value:'Current value',cost:'Invested',m2m:'M2M',booked:'Booked P&L',total:'Total P&L',cash:'Cash',assets:'Assets'};
+// The Import button and the file picker both open the check screen
+function importDaily(txt){const r=parseDaily(txt);if(r.err)return toast(r.err+' Tap ? for help.');if(!r.out.size)return toast('No valid rows found');
+  openImp('daily','other');impPreview('daily',[r],{over:$('dlOverride').checked})}
+function dailyPreviewRender(){const r=IMP.res.results[0],o=IMP.res.opts,p=P(),days=[...r.out.values()].sort((a,b)=>a.d<b.d?-1:1);
+  const had=new Set((p.dlImp||[]).map(x=>x.d)),upd=days.filter(x=>had.has(x.d)).length,cover=new Set((computeDaily(p)?.rows||[]).map(x=>x.d)),app=days.filter(x=>cover.has(x.d)).length;
+  const show=r.cols.slice(0,2),v=n=>n==null?'—':inr(n);
+  $('hBody').innerHTML=`<button type="button" class="hback" data-hback>← Back</button>
+   <div class="pvsum"><b>${days.length}</b> ${days.length===1?'day':'days'} to add to <b>${esc(p.name)}</b>'s daily report, ${days.length>1?`${esc(fmtD(days[0].d))} to ${esc(fmtD(days[days.length-1].d))}`:'on '+esc(fmtD(days[0].d))}.<br><small>Columns found: ${r.cols.map(k=>DLK[k]).join(', ')}</small></div>
+   <div class="pvlist">${days.slice(-8).reverse().map(x=>`<div><span class="pill ${cover.has(x.d)?'appd':'dep'}">${cover.has(x.d)?'App has it':'New day'}</span><b>${esc(fmtD(x.d))}</b><em>${show.map(k=>`${DLK[k]} ${v(x[k])}`).join('<br>')}</em><small>${r.cols.slice(2).map(k=>`${DLK[k]} ${v(x[k])}`).join(' · ')}</small></div>`).join('')}${days.length>8?`<p class="note" style="margin:6px 0 0">Latest 8 shown, …and ${days.length-8} more.</p>`:''}</div>
+   <ul class="pvnotes">${app?`<li>${app===days.length?(app===1?'This day is':`All ${app} days are`):`${app} of these days ${app===1?'is':'are'}`} already worked out by the app from your trades. ${o.over?'<b>Your file\'s numbers will be used</b> for them.':'The app\'s numbers are kept for them; only the other days are filled in.'}</li>`:''}
+    ${upd?`<li>${upd} ${upd===1?'day was':'days were'} imported before and will be updated.</li>`:''}
+    ${r.bad?`<li class="warn">${r.bad} ${r.bad===1?'row':'rows'} skipped (no date or no numbers).</li>`:''}</ul>
+   ${app?`<label class="row" style="color:var(--ink);gap:8px;flex-wrap:nowrap;align-items:flex-start;margin:0 0 12px"><input type="checkbox" id="hdOver" ${o.over?'checked':''} style="width:auto;min-height:0;margin-top:4px"> Use my file's numbers on days the app already works out</label>`:''}
+   <div class="row" style="justify-content:space-between"><button type="button" class="btn alt" data-hback>Back</button><button type="button" class="btn" id="hDo">Import ${days.length} ${days.length===1?'day':'days'}</button></div>`}
+function dailyCommit(){const{results:[r],opts:o}=IMP.res,p=P(),m=new Map((p.dlImp||[]).map(x=>[x.d,x]));for(const[d,x]of r.out)m.set(d,x);
+  p.dlImp=[...m.values()].sort((a,b)=>a.d<b.d?-1:1);p.dlImpOver=o.over;$('dlOverride').checked=o.over;save();DL=null;
+  $('dlPaste').value='';$('dlFile').value='';$('dlImportBox').hidden=true;$('helpDlg').close();show('daily');render();
+  toast(`Imported ${r.out.size} ${r.out.size===1?'day':'days'}`+(r.bad?`, skipped ${r.bad} ${r.bad===1?'row':'rows'}`:''))}
 function computeDaily(port){
   if(!HIST.meta)return null;
   const tr=[...port.trades].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.side==='BUY'?-1:1));if(!tr.length)return null;
@@ -2059,7 +2073,7 @@ const openHelp=openImp;
 function impRender(){const H=HELP[IMP.k],el=$('hBody');$('hTitle').textContent=H.t;
   if(!IMP.br){const list=HB.filter(([id])=>H.b[id]),mine=P().broker;
     el.innerHTML=`<p class="note" style="margin:6px 0 14px">${H.i}</p><div class="btiles">${list.map(([id,n,l],i)=>`<button type="button" class="btile${id===mine?' mine':''}" data-hb="${id}" style="--bt:var(--p${i%6+1})"><i>${l}</i><span>${n}</span>${id===mine?'<small>Your broker</small>':''}</button>`).join('')}</div>`;return}
-  if(IMP.res)return IMP.res.kind==='funds'?fundsPreviewRender():IMP.res.kind==='pos'?posPreviewRender():impPreviewRender();
+  if(IMP.res)return IMP.res.kind==='funds'?fundsPreviewRender():IMP.res.kind==='pos'?posPreviewRender():IMP.res.kind==='daily'?dailyPreviewRender():impPreviewRender();
   const B=H.b[IMP.br],multi=Object.keys(H.b).length>1;
   el.innerHTML=`${multi?'<button type="button" class="hback" data-hback>← All brokers</button>':''}
    <div class="bhead"><i style="--bt:var(--p${HB.findIndex(x=>x[0]===IMP.br)%6+1})">${(HB.find(x=>x[0]===IMP.br)||[])[2]||'+'}</i><div><b>${IMP.br==='other'?'From a sheet or another app':'Download it from '+esc(bName(IMP.br))}</b><small>Follow these steps, then choose the file here.</small></div></div>
@@ -2071,7 +2085,7 @@ function impRender(){const H=HELP[IMP.k],el=$('hBody');$('hTitle').textContent=H
 // Check before saving: what will be added, what was matched or left out
 const tKey=t=>[t.date,t.sym,t.side,+t.qty,(+t.price).toFixed(2)].join('|');
 function impPreview(kind,results,x){if(Array.isArray(kind)){x=results;results=kind;kind='trades'}IMP.k=kind;IMP.br=IMP.br||'other';
-  IMP.res=kind==='pos'?{kind,texts:results,opts:x}:{kind,results,replace:!!x};impRender();if(!$('helpDlg').open)$('helpDlg').showModal()}
+  IMP.res=kind==='pos'?{kind,texts:results,opts:x}:kind==='daily'?{kind,results,opts:x}:{kind,results,replace:!!x};impRender();if(!$('helpDlg').open)$('helpDlg').showModal()}
 function impPlan(){const{results,replace}=IMP.res,all=results.flatMap(r=>r.out),have=new Map();
   if(!replace)for(const t of P().trades){const k=tKey(t);have.set(k,(have.get(k)||0)+1)}
   const add=[];let dup=0;for(const t of all){const k=tKey(t),n=have.get(k)||0;if(n){have.set(k,n-1);dup++}else add.push(t)}return{add,dup}}
@@ -2131,16 +2145,16 @@ async function impFiles(files){const k=IMP.k,texts=[];for(const f of files){cons
   else if(k==='funds'){const res=texts.map(([n,t])=>Object.assign(parseFunds(t),{file:n}));if(!res.some(r=>r.out?.length))return toast((res.find(r=>r.err)?.err||'No deposits or withdrawals found in the file')+' Open “What the file needs” for help.');
     res.forEach(r=>{if(!r.out)Object.assign(r,{out:[],skipped:0})});impPreview('funds',res)}
   else if(k==='pos'){if(!$('piDate').value)$('piDate').value=today();const o=posOpts(),r=parsePositions(texts[0][1],o);if(r.err)return toast(r.err+' Open “What the file needs” for help.');impPreview('pos',[texts[0][1]],o)}
-  else if(k==='daily'){$('helpDlg').close();importDaily(texts[0][1])}}
+  else if(k==='daily')importDaily(texts[0][1])}
 $('hBody').addEventListener('click',e=>{const t=e.target;
   const tile=t.closest('[data-hb]');if(tile){IMP.br=tile.dataset.hb;return impRender()}
   if(t.closest('[data-hback]')){if(IMP.res)IMP.res=null;else IMP.br=null;return impRender()}
   if(t.id==='hChoose'){const i=$('hFiles');i.multiple=IMP.k==='trades'||IMP.k==='funds';i.value='';return i.click()}
   if(t.id==='hPaste'){const box={trades:'trades',funds:'funds',pos:'pos'}[IMP.k];if(box)return openImport(box);$('helpDlg').close();show('daily');$('dlImportBox').hidden=false;return}
   if(t.id==='hSample')return download(`sample-${IMP.k==='pos'?'positions':IMP.k}.csv`,HELP[IMP.k].sample,'text/csv');
-  if(t.id==='hDo')return IMP.res.kind==='funds'?fundsCommit():IMP.res.kind==='pos'?posCommit():impCommit()});
+  if(t.id==='hDo')return IMP.res.kind==='funds'?fundsCommit():IMP.res.kind==='pos'?posCommit():IMP.res.kind==='daily'?dailyCommit():impCommit()});
 $('hBody').addEventListener('change',e=>{const t=e.target;if(t.id==='hReplace'){IMP.res.replace=t.checked;impRender()}
-  if(t.name==='hpMode'){IMP.res.opts.mode=t.value;impRender()}if(t.id==='hpDate'){IMP.res.opts.date=t.value||today();impRender()}if(t.id==='hpDep'){IMP.res.opts.deposit=t.checked;impRender()}});
+  if(t.name==='hpMode'){IMP.res.opts.mode=t.value;impRender()}if(t.id==='hpDate'){IMP.res.opts.date=t.value||today();impRender()}if(t.id==='hpDep'){IMP.res.opts.deposit=t.checked;impRender()}if(t.id==='hdOver'){IMP.res.opts.over=t.checked;impRender()}});
 $('hFiles').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length)impFiles(f)};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-help]');if(b){e.preventDefault();e.stopPropagation();openImp(b.dataset.help)}},true);
 $('hClose').onclick=()=>$('helpDlg').close();$('helpDlg').addEventListener('click',e=>{if(e.target===$('helpDlg'))$('helpDlg').close()});
