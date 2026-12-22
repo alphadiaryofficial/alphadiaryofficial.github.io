@@ -45,17 +45,11 @@ Every run gets a higher version number automatically, which Play requires.
 
 Android only shows the app full screen once the website proves it owns the app.
 It checks for a file at **the root of the domain**:
-`https://sahil20888-netizen.github.io/.well-known/assetlinks.json`. Until then
-the app still works, but shows a thin address bar at the top.
-
-The site lives at `/card/`, so that file has to come from a second repository
-named **`sahil20888-netizen.github.io`**. Create it as a public repository with
-Pages turned on, and add two files:
-
-- `.nojekyll`: an empty file. Without it, GitHub Pages hides folders that start
-  with a dot.
-- `.well-known/assetlinks.json`: copy it from this repository
-  (`.well-known/assetlinks.json`).
+`https://alphadiaryofficial.github.io/.well-known/assetlinks.json`. The site is
+served from the root of that address, so this repository's
+`.well-known/assetlinks.json` is that file (`.nojekyll` makes GitHub Pages serve
+the dot-folder). Until it holds the right fingerprints, the app still works but
+shows a thin address bar at the top.
 
 **After your first upload to Play**, go to **Play Console → your app → Test and
 release → App integrity → App signing**. Copy the **App signing key
@@ -63,10 +57,8 @@ certificate SHA-256** and add it to `sha256_cert_fingerprints` in that file,
 next to the upload key's fingerprint. Play re-signs the app with its own key,
 and that is the key phones see.
 
-If you later buy your own domain (for example `alphadiary.in`), you can drop
-the second repository. Point the domain at the Pages site, put
-`assetlinks.json` in `.well-known/` there, and change `webUrl` in
-`android/twa.properties`.
+If you later buy your own domain (for example `alphadiary.in`), point it at the
+Pages site and change `webUrl` in `android/twa.properties`.
 
 ## 4. Google Play Console (you)
 
@@ -90,7 +82,7 @@ the second repository. Point the domain at the Pages site, put
    - **Contact details → Email**: `alphadiary.official@gmail.com`. Create the
      Play Console developer account with this address too.
 4. **App content**, which Play requires:
-   - **Privacy policy URL**: `https://sahil20888-netizen.github.io/card/privacy.html`
+   - **Privacy policy URL**: `https://alphadiaryofficial.github.io/privacy.html`
      (it shows the contact email set as `supportEmail` in `config.js`).
    - **App access**: if sign-in is on, give reviewers a test account email and
      tell them they will receive a code. Alternatively, make the account Pro in
@@ -138,6 +130,6 @@ Ask me when you get there.
 Edit `android/twa.properties` (app name, colours, web address, version name)
 and run the workflow again. **`applicationId` can't change after the first
 upload**: it is the app's permanent ID on Play
-(`io.github.sahil20888netizen.journal`). If you want a different one, change it
+(`com.alphadiary.app`). If you want a different one, change it
 before you upload for the first time, and update `.well-known/assetlinks.json` to
 match.

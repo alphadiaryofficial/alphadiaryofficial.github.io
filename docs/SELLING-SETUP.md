@@ -44,7 +44,7 @@ about 2% of each payment and has no monthly fee.
    - To change the trial length, edit `interval '14 days'` in `handle_new_user`
      and `trialDays` in `config.js`.
 3. **Authentication → URL Configuration**:
-   - Site URL: `https://sahil20888-netizen.github.io/card/` (or your own domain).
+   - Site URL: `https://alphadiaryofficial.github.io/` (or your own domain).
    - Redirect URLs: add the same URL.
 4. **Authentication → Email Templates → Magic Link**: put the code in the email,
    for example:
@@ -94,7 +94,7 @@ supabase login
 supabase link --project-ref abcd1234          # your project ref
 supabase secrets set RAZORPAY_KEY_ID=rzp_test_xxx RAZORPAY_KEY_SECRET=xxxx \
   RAZORPAY_WEBHOOK_SECRET=choose-a-long-random-string \
-  ALLOWED_ORIGINS=https://sahil20888-netizen.github.io
+  ALLOWED_ORIGINS=https://alphadiaryofficial.github.io
 supabase functions deploy create-order
 supabase functions deploy verify-payment
 supabase functions deploy razorpay-webhook --no-verify-jwt
