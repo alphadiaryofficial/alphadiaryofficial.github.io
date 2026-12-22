@@ -43,7 +43,8 @@
       if (tooSmall && card.rules.some((r) => r.min && r.pct === card.base.pct && matches(r, place, o))) return { ...out, why: 'min', min: tooSmall.min };
       rule = card.base;
     }
-    const full = raw(rule, amount, pv);
+    let full = raw(rule, amount, pv);
+    if (rule.tx) full = Math.min(full, rule.tx * (rule.pct != null ? 1 : pv));
     out.rate = rateOf(rule, pv);
     out.note = rule.note || '';
     if (tooSmall) out.min = tooSmall.min;
@@ -66,9 +67,20 @@
   // Best first. Ties: the card with more of its limit left, then the cheaper one.
   function rank(cards, place, amount, ctx = {}) {
     return cards.map((c) => earn(c, place, amount, { ...ctx, opts: (ctx.opts || {})[c.id] }))
-      .sort((a, b) => (Math.abs(b.value - a.value) > 0.005 ? b.value - a.value : (b.capLeft ?? Infinity) - (a.capLeft ?? Infinity) || a.card.fee - b.card.fee) || 0);
+      .sort((a, b) => (Math.abs(b.value - a.value) > 0.005 ? b.value - a.value : (b.capLeft ?? Infinity) - (a.capLeft ?? Infinity) || (a.card.fee || 0) - (b.card.fee || 0)) || 0);
   }
 
-  const api = { earn, rank };
+  // Turns a card the person typed in ({id, bank, name, online, shop, cap, bills, extra: [{places, pct}]}) into a rate card
+  function own(d) {
+    const cap = d.cap > 0 ? { cap: d.cap } : {};
+    return {
+      id: d.id, bank: d.bank || 'My card', name: d.name, col: ['#3f3f46', '#a1a1aa'], seen: 'you', fee: 0, own: d,
+      none: ['fuel', 'rent', 'wallet', 'govt', ...(d.bills ? [] : ['utility', 'telecom', 'insurance', 'education'])],
+      rules: [...(d.extra || []).map((x) => ({ grp: 'extra', places: [x.place], pct: x.pct, ...cap })), { grp: 'online', online: true, pct: d.online }],
+      base: { pct: d.shop },
+    };
+  }
+
+  const api = { earn, rank, own };
   if (typeof module !== 'undefined') module.exports = api; else root.KC = api;
 })(this);
