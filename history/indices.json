@@ -1,0 +1,15 @@
+{
+ "date": "2026-12-21",
+ "close": {
+  "Nifty Midcap 100": 61653.45,
+  "Nifty Midcap 150": 22563.3,
+  "Nifty Smallcap 100": 19822.5,
+  "Nifty Smallcap 250": 18001.8
+ },
+ "change": {
+  "Nifty Midcap 100": -0.0129,
+  "Nifty Midcap 150": -0.0129,
+  "Nifty Smallcap 100": -0.0091,
+  "Nifty Smallcap 250": -0.0089
+ }
+}

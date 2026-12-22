@@ -1014,7 +1014,7 @@ function renderMarkets(){
   const el=$('markets'),ix=sheetSrc()&&S.indices||[];el.hidden=!ix.length;if(!ix.length)return;
   const stale=new Date(S.indicesAt||0).toDateString()!==new Date().toDateString();
   const chip=(n,v,c,me)=>`<div class="mk ${me?'me':''}"><span>${esc(n)}</span><b>${v}</b>${c==null?'':`<small class="${cls(c)}">${pct(c,2)}</small>`}</div>`;
-  el.innerHTML=(C.dayPct!=null?chip('Your portfolio today',cmp(C.dayChg),C.dayPct,1):'')+ix.map(x=>chip(x.name,(+x.p).toLocaleString('en-IN',{maximumFractionDigits:2}),stale?null:x.c)).join('');
+  el.innerHTML=(C.dayPct!=null?chip('Your portfolio today',cmp(C.dayChg),C.dayPct,1):'')+ix.map(x=>chip(x.name+(x.via==='close'&&x.at!==today()?' · close':''),(x.via==='etf'?'≈ ':'')+(+x.p).toLocaleString('en-IN',{maximumFractionDigits:2}),stale?null:x.c)).join('');
 }
 function renderDash(){
   renderMarkets();
@@ -1781,6 +1781,7 @@ async function syncPrices(manual){
       S.prices[sym]=rec;if(ex&&!ex.includes(':'))S.prices[ex+':'+sym]=rec;
       n++;
     }
+    idx.push(...await etfIndices(d));
     S.indices=idx;S.indicesAt=Date.now();
     if(!n&&!idx.length)throw new Error('The sheet has no prices yet. Open it in Google Sheets and wait for prices to load.');
     S.sheetAt=Date.now();S.sheetCount=n;save();
@@ -1789,6 +1790,21 @@ async function syncPrices(manual){
     syncErr=e instanceof TypeError?'Could not reach Google (offline, or the link is wrong).':e.message;
     if(manual)toast(syncErr);
   }finally{syncing=false;render()}
+}
+// Indices Google Finance doesn't carry: the official NSE close (history/indices.json, saved
+// each evening) moved by the median change of the ETFs tracking the index today.
+const IDX_ETF={'Nifty Midcap 150':['MID150BEES','MIDCAPIETF','MIDCAPETF','HDFCMID150','MIDCAPBETA','MID150CASE','MID150','GROWWMC150','MIDCAPADD','SBIMID150'],
+  'Nifty Smallcap 250':['HDFCSML250','MOSMALL250','GROWWSC250','SMALL250','SMALLADD','SBISMLETF','SMALLIETF'],
+  'Nifty Midcap 100':['MOMID100','LICNMID100'],'Nifty Smallcap 100':['SML100CASE']};
+async function etfIndices(d){
+  let j;try{const r=await fetch('history/indices.json',{cache:'no-cache'});if(!r.ok)return[];j=await r.json()}catch(e){return[]}
+  const ist=new Date(Date.now()+(330+new Date().getTimezoneOffset())*6e4),mins=ist.getHours()*60+ist.getMinutes();
+  const session=ist.getDay()>0&&ist.getDay()<6&&mins>=555&&j.date<d;// market opened today and the close is from an earlier day
+  return Object.entries(j.close||{}).map(([name,close])=>{
+    const sym=name.toUpperCase().replace(/ /g,'_'),cs=(IDX_ETF[name]||[]).map(k=>S.prices[k]).filter(x=>x&&x.d===d&&x.src==='sheet'&&typeof x.c==='number').map(x=>x.c).sort((a,b)=>a-b);
+    if(session&&cs.length>=4){const h=cs.length>>1,m=cs.length%2?cs[h]:(cs[h-1]+cs[h])/2;return{sym,name,p:close*(1+m),c:m,via:'etf'}}
+    return{sym,name,p:close,c:j.change?.[name]??null,via:'close',at:j.date};
+  });
 }
 function renderSync(){
   const on=!!sheetSrc(),bi=usingBuiltin(),src=bi?'the app\'s price sheet':'your Google Sheet';

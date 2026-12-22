@@ -25,6 +25,8 @@ jobs:
         run: python3 tools/update-history.py
       - name: Find new splits and bonuses
         run: python3 tools/update-actions.py
+      - name: Latest mid and small cap index closes
+        run: python3 tools/update-indices.py || true
       - name: Commit
         run: |
           git add history
