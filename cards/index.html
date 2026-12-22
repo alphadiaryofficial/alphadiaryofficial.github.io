@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Konsa Card? Pay with the right credit card</title>
+<meta name="description" content="Add your credit cards by name and see which one gives the most back before you pay. No card numbers, no login.">
+<meta name="theme-color" content="#0b4f41">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wght@400;500;600;700;800&display=swap">
+<style>
+:root{color-scheme:light;--bg:#edf3f0;--card:#fff;--ink:#10251f;--mute:#52685f;--line:#d3dfd9;--deep:#0b4f41;--on:#fff;--soft:#dcebe4;--win:#ffc53d;--winInk:#3a2700;--good:#0a7a55;--bad:#b3341f}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0c1714;--card:#14231e;--ink:#e6f1ec;--mute:#9bb3a9;--line:#274038;--deep:#8fdcc0;--on:#06231b;--soft:#1c342c;--good:#6fd9ad;--bad:#ff9d8a}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 "Anek Latin",system-ui,sans-serif;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--win);outline-offset:2px}
+.wrap{max-width:1040px;margin:0 auto;padding:0 18px}
+header{padding:18px 0 6px}header .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.logo{font-weight:800;font-size:22px;letter-spacing:-.3px}.logo i{font-style:normal;background:var(--win);color:var(--winInk);border-radius:7px;padding:1px 7px;margin-left:3px}
+.safe{font-size:14px;color:var(--mute)}
+h1{font-size:clamp(34px,8vw,56px);line-height:1;letter-spacing:-1.2px;font-weight:800;margin:26px 0 12px;max-width:13ch;text-wrap:balance}
+h2{font-size:26px;line-height:1.15;letter-spacing:-.4px;font-weight:700;margin:22px 0 6px}h3{font-size:18px;font-weight:700;margin:26px 0 10px}
+p{margin:0 0 14px}.lead{font-size:19px;color:var(--mute);max-width:44ch}.mute{color:var(--mute)}.small{font-size:15px}
+.btn{border:0;border-radius:12px;background:var(--deep);color:var(--on);font-weight:700;min-height:50px;padding:10px 20px}.btn.alt{background:var(--soft);color:var(--ink)}.btn:disabled{background:var(--line);color:var(--mute);cursor:default}.btn.full{width:100%}
+.link{background:none;border:0;padding:8px 0;min-height:44px;color:var(--deep);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+input[type=text],input[type=search],input[type=number],input[type=date],select{width:100%;min-height:50px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);padding:10px 14px;font-size:17px}
+label{font-weight:600}
+nav{position:fixed;inset:auto 0 0;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav div{display:flex;max-width:520px;margin:0 auto}nav button{flex:1;background:none;border:0;padding:9px 4px 11px;min-height:60px;font-weight:600;font-size:14px;color:var(--mute);display:grid;justify-items:center;gap:2px}
+nav button[aria-current]{color:var(--deep)}nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.face{position:relative;aspect-ratio:1.586;border-radius:14px;color:#fff;padding:11%  9%;display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(130deg,var(--a),var(--a) 45%,var(--b));overflow:hidden;box-shadow:0 10px 24px #0b251d33}
+.face::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0006,#0001 80%)}
+.face>*{position:relative}.face small{font-weight:600;opacity:.92}.face b{line-height:1.05;font-weight:700}
+.face.mini{width:62px;flex:none;border-radius:6px;padding:0;box-shadow:none}
+/* choosing cards */
+.pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:12px}
+.pick button{border:0;background:none;padding:0;text-align:left;border-radius:14px;position:relative}
+.pick .face{padding:12px;box-shadow:none}.pick .face b{font-size:18px}.pick .face small{font-size:13px}
+.pick button[aria-pressed=true] .face{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--win)}
+.pick button[aria-pressed=true]::after{content:"✓";position:absolute;right:9px;top:9px;width:26px;height:26px;border-radius:50%;background:var(--win);color:var(--winInk);font-weight:800;display:grid;place-items:center;font-size:15px}
+.dock{position:sticky;bottom:calc(74px + env(safe-area-inset-bottom));margin-top:20px;padding:10px 0;background:linear-gradient(transparent,var(--bg) 30%)}
+body.start{padding-bottom:0}body.start .dock{bottom:env(safe-area-inset-bottom)}
+/* paying */
+.pay{display:grid;gap:22px}@media(min-width:860px){.pay{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:44px;align-items:start}.res{position:sticky;top:14px}}
+.amt{position:relative}.amt span{position:absolute;left:15px;top:50%;transform:translateY(-50%);font-size:24px;font-weight:700}.amt input{padding-left:40px;font-size:26px;font-weight:700;min-height:62px}
+.field{margin-bottom:18px}.field label{display:block;margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{border:1.5px solid var(--line);background:var(--card);border-radius:10px;padding:7px 13px;min-height:44px;font-weight:600;font-size:16px}.chips button[aria-pressed=true]{background:var(--deep);border-color:var(--deep);color:var(--on)}
+.cat{font-size:15px;color:var(--mute);margin:14px 0 6px;font-weight:600}
+.win{background:var(--card);border-radius:22px;padding:20px;border:1px solid var(--line)}
+.win .top{display:grid;grid-template-columns:clamp(128px,40%,190px) 1fr;gap:18px;align-items:center}.win .face b{font-size:20px}.win .face small{font-size:13px}.win .face{padding:14px}
+.say{font-size:16px;font-weight:600;color:var(--mute)}.back{font-size:44px;font-weight:800;line-height:1;letter-spacing:-1px}.back small{font-size:18px;font-weight:600;letter-spacing:0;color:var(--mute);display:block;margin-top:4px}
+.why{margin:16px 0 0;padding:0;list-style:none;display:grid;gap:6px;font-size:16px}.why li{padding-left:22px;position:relative}.why li::before{content:"";position:absolute;left:4px;top:.55em;width:8px;height:8px;border-radius:2px;background:var(--win)}
+.more{display:inline-block;background:var(--win);color:var(--winInk);font-weight:700;border-radius:9px;padding:4px 11px;margin-top:14px}
+.rows{list-style:none;margin:0;padding:0}.rows li{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.rows li:last-child{border:0}.rows .g{flex:1;min-width:0}.rows .g b{display:block;font-weight:600;line-height:1.2}.rows .g span{font-size:15px;color:var(--mute)}.rows .v{font-weight:700;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin-bottom:14px}.box .hd{display:flex;gap:14px;align-items:center}.box .hd .g{flex:1;min-width:0}.box .hd b{font-size:19px;line-height:1.15;display:block}
+.two{display:grid;gap:0 26px}@media(min-width:860px){.two{grid-template-columns:1fr 1fr}}
+details summary{cursor:pointer;min-height:44px;padding:10px 0;font-weight:600;color:var(--deep)}
+.warn{background:#fff3d1;color:#4a3500;border-radius:10px;padding:8px 12px;font-size:15px;margin-top:12px}
+.meter{height:10px;background:var(--soft);border-radius:5px;overflow:hidden;margin:6px 0 4px}.meter i{display:block;height:100%;background:var(--deep);border-radius:5px}
+.totals{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}.totals div{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}.totals b{display:block;font-size:34px;font-weight:800;line-height:1.05;letter-spacing:-.8px}.totals .good b{color:var(--good)}.totals .bad b{color:var(--bad)}
+.check{display:flex;gap:10px;align-items:center;min-height:44px}.check input{width:22px;height:22px;accent-color:var(--deep);flex:none}
+#toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;opacity:0;pointer-events:none;transition:.2s;z-index:9;width:max-content;max-width:92vw}#toast.on{opacity:1;transform:translate(-50%,0)}
+footer{color:var(--mute);font-size:15px;border-top:1px solid var(--line);margin-top:36px;padding:18px 0 26px}footer p{max-width:75ch}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><div class="logo">Konsa<i>Card?</i></div><div class="safe">No card numbers. No login.</div></div></header>
+<main class="wrap" id="app" tabindex="-1"></main>
+<div class="wrap"><footer>
+  <p>Estimates from each bank’s published terms, checked <span id="checked"></span>. Your bank decides the final reward and can change its terms, so check its page for big payments. EMI payments usually earn nothing.</p>
+  <p>Not a bank, and not connected to any bank, card network or shop. Your cards and payments are saved only in this browser. We don’t receive them.</p>
+</footer></div>
+<nav aria-label="Main" id="nav" hidden><div>
+  <button data-go="pay"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h4"/></svg>Pay</button>
+  <button data-go="cards"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="8" width="15" height="11" rx="2"/><path d="M3 15V7a2 2 0 0 1 2-2h12"/></svg>My cards</button>
+  <button data-go="saved"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h10M7 9h10M7 5c7 0 7 8 0 8l7 7"/></svg>Rewards</button>
+</div></nav>
+<div id="toast" role="status"></div>
+<script src="rates.js"></script>
+<script src="engine.js"></script>
+<script>
+const { CARDS, PLACES, CATS, CHECKED } = KC_DATA, $ = (s) => document.querySelector(s), app = $('#app');
+$('#checked').textContent = CHECKED;
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const inr = (n) => { n = Math.abs(n) < 0.005 ? 0 : n; return '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: n > 0 && n < 10 && n % 1 ? 2 : 0 }); };
+const pct = (n) => +n.toFixed(2) + '%';
+const card = (id) => CARDS.find((c) => c.id === id), place = (id) => PLACES.find((p) => p.id === id);
+const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+
+// ---- saved on this device only ----
+let S = { mine: [], opts: {}, log: [], place: 'swiggy', amount: 1000 };
+try { S = { ...S, ...JSON.parse(localStorage.getItem('kc.v1') || '{}') }; S.mine = S.mine.filter(card); S.log = S.log.filter((e) => card(e.card)); if (!place(S.place)) S.place = 'swiggy'; } catch (e) {}
+function save() { try { localStorage.setItem('kc.v1', JSON.stringify(S)); return true; } catch (e) { return false; } }
+let view = S.mine.length ? 'pay' : 'start', draft = new Set(), query = '', showAll = false;
+function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2600); }
+const face = (c, mini) => `<div class="face${mini ? ' mini' : ''}" style="--a:${c.col[0]};--b:${c.col[1]}" ${mini ? 'aria-hidden="true"' : ''}>${mini ? '' : `<small>${esc(c.bank)}</small><b>${esc(c.name)}</b>`}</div>`;
+const full = (c) => c.bank + ' ' + c.name;
+const ranked = (p, a) => KC.rank(S.mine.map(card), p, a, { opts: S.opts, log: S.log });
+
+function go(v) { view = v; draw(); scrollTo(0, 0); app.focus({ preventScroll: true }); }
+function draw() {
+  $('#nav').hidden = !S.mine.length;
+  document.body.classList.toggle('start', !S.mine.length);
+  document.querySelectorAll('nav button').forEach((b) => (b.dataset.go === view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
+  ({ start: drawPick, add: drawPick, pay: drawPay, cards: drawCards, saved: drawSaved })[view]();
+}
+
+// ---- choose cards ----
+function drawPick() {
+  const first = view === 'start';
+  app.innerHTML = `${first ? `<h1>Which card should you pay with?</h1><p class="lead">Tap the credit cards you have. Before you pay, see which one gives you the most back.</p>` : `<h2>Add cards</h2><p class="mute">Tap every card you have, then save.</p>`}
+    <div class="field"><label for="q">Find your card</label><input id="q" type="search" placeholder="Millennia, Cashback, Axis…" value="${esc(query)}" autocomplete="off"></div>
+    <div id="grid"></div><div class="dock"><button class="btn full" id="done"></button></div>`;
+  $('#q').oninput = (e) => { query = e.target.value; grid(); };
+  $('#done').onclick = () => { S.mine = CARDS.filter((c) => draft.has(c.id)).map((c) => c.id); if (!save()) toast('This browser isn’t saving data, so your cards will be gone when you close it.'); query = ''; go('pay'); };
+  grid();
+}
+function grid() {
+  const q = query.trim().toLowerCase(), list = CARDS.filter((c) => q.split(/\s+/).every((w) => full(c).toLowerCase().includes(w))), banks = [...new Set(list.map((c) => c.bank))];
+  $('#grid').innerHTML = banks.map((b) => `<h3>${esc(b)}</h3><div class="pick">${list.filter((c) => c.bank === b).map((c) => `<button data-c="${c.id}" aria-pressed="${draft.has(c.id)}" aria-label="${esc(full(c))}">${face(c)}</button>`).join('')}</div>`).join('') || `<p>That card isn’t here yet. We cover ${CARDS.length} cards from SBI Card, HDFC Bank, ICICI Bank and Axis Bank.</p>`;
+  $('#grid').querySelectorAll('[data-c]').forEach((b) => b.onclick = () => { const id = b.dataset.c; draft.has(id) ? draft.delete(id) : draft.add(id); b.setAttribute('aria-pressed', draft.has(id)); doneBtn(); });
+  doneBtn();
+}
+function doneBtn() { const n = draft.size, b = $('#done'); b.disabled = !n; b.textContent = !n ? 'Pick at least one card' : view === 'start' ? `Show my best card (${n} picked)` : `Save ${n} card${n > 1 ? 's' : ''}`; }
+
+// ---- pay ----
+const POPULAR = ['swiggy', 'zomato', 'amazon', 'flipkart', 'myntra', 'blinkit', 'uber', 'supermarket', 'restaurant', 'online', 'shop', 'pump', 'bill'];
+function drawPay() {
+  app.innerHTML = `<div class="pay"><div><h2>Where are you paying?</h2>
+      <div class="field"><label for="amt">Amount</label><div class="amt"><span>₹</span><input id="amt" type="number" inputmode="decimal" min="1" step="any" value="${S.amount || ''}"></div></div>
+      <div class="field"><label for="pq">Shop, app or bill</label><input id="pq" type="search" placeholder="Search, or tap below" autocomplete="off"></div><div id="places"></div></div>
+    <div class="res" id="res" aria-live="polite"></div></div>`;
+  $('#amt').oninput = (e) => { S.amount = Math.max(0, +e.target.value || 0); save(); result(); };
+  $('#pq').oninput = places; places(); result();
+}
+function places() {
+  const q = $('#pq').value.trim().toLowerCase();
+  const chip = (p) => `<button data-p="${p.id}" aria-pressed="${p.id === S.place}">${esc(p.name)}</button>`;
+  let h;
+  if (q) { const l = PLACES.filter((p) => (p.name + ' ' + CATS[p.cat]).toLowerCase().includes(q)); h = l.length ? `<div class="chips">${l.map(chip).join('')}</div>` : `<p class="mute">Not listed yet. Pick the closest match:</p><div class="chips">${['online', 'shop', 'supermarket', 'restaurant'].map(place).map(chip).join('')}</div>`; }
+  else if (showAll) h = Object.entries(CATS).map(([k, n]) => { const l = PLACES.filter((p) => p.cat === k); return l.length ? `<div class="cat">${esc(n)}</div><div class="chips">${l.map(chip).join('')}</div>` : ''; }).join('');
+  else h = `<div class="chips">${[...new Set([...POPULAR, S.place])].map(place).map(chip).join('')}</div>`;
+  $('#places').innerHTML = h + (q ? '' : `<button class="link" id="all">${showAll ? 'Show fewer places' : `Show all ${PLACES.length} places`}</button>`);
+  if ($('#all')) $('#all').onclick = () => { showAll = !showAll; places(); };
+  $('#places').querySelectorAll('[data-p]').forEach((b) => b.onclick = () => {
+    S.place = b.dataset.p; save();
+    $('#places').querySelectorAll('[data-p]').forEach((x) => x.setAttribute('aria-pressed', x === b)); result();
+    if (innerWidth < 860) $('#res').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  });
+}
+const per = (r) => (r.capPer === 'quarter' ? 'quarter' : 'month');
+function reason(r, p) {
+  if (r.why === 'none') return `Earns nothing on ${CATS[p.cat].toLowerCase()}`;
+  if (r.why === 'min' && !r.value) return `Needs a payment of ${inr(r.min)} or more`;
+  if (r.why === 'capped' && r.capLeft < 0.01) return `This ${per(r)}’s limit is used up`;
+  if (r.why === 'capped') return `Goes past this ${per(r)}’s limit`;
+  if (!r.value) return 'Payment too small to earn points';
+  if (r.why === 'min') return `${pct(r.rate)} back. The higher rate needs ${inr(r.min)} or more`;
+  return `${pct(r.rate)} back${r.why === 'base' ? ', its usual rate' : ''}`;
+}
+function result() {
+  const p = place(S.place), a = S.amount, box = $('#res');
+  if (!(a > 0)) { box.innerHTML = '<div class="win"><p style="margin:0">Type an amount to see your best card.</p></div>'; return; }
+  const l = ranked(p, a), w = l[0], rest = l.slice(1), c = w.card;
+  const next = rest[0], diff = next ? w.value - next.value : 0;
+  if (!w.value) {
+    box.innerHTML = `<div class="win"><div class="say">${esc(p.name)}, ${inr(a)}</div><h2 style="margin-top:4px">None of your cards earns a reward here</h2><p class="mute" style="margin:0">${p.cat === 'fuel' ? 'Pay with a card that waives the fuel surcharge. Many cards waive 1% within limits.' : 'Check for a card fee before you pay. UPI or a bank transfer may cost less.'}</p></div>${list(rest.length ? l : [], p, 'Why')}`;
+    return bind();
+  }
+  const why = [reason(w, p) + '.'];
+  if (c.pv) why.push(`Paid as points, counted at ₹${(S.opts[c.id] || {}).pv ?? c.pv} each. ${c.pvNote ? esc(c.pvNote) : ''}`);
+  if (w.cap != null) why.push(`${inr(Math.max(0, w.capLeft - w.special))} of the ${inr(w.cap)} ${per(w) === 'quarter' ? 'quarterly' : 'monthly'} limit left after this.`);
+  if (w.note) why.push(esc(w.note));
+  box.innerHTML = `<div class="win"><div class="top">${face(c)}<div><div class="say">Pay ${esc(p.name)} with this card</div><div class="back">${inr(w.value)}<small>back on ${inr(a)}</small></div></div></div>
+    ${diff >= 1 ? `<div class="more">${inr(diff)} more than your next best card</div>` : next ? '<div class="more">Same as your next best card</div>' : ''}
+    <ul class="why">${why.map((x) => `<li>${x}</li>`).join('')}</ul>
+    ${c.seen === 'search' ? `<div class="warn">We couldn’t open HDFC’s page directly to check this rate. <a href="${c.url}" target="_blank" rel="noopener" style="color:inherit;font-weight:600">See it on the bank’s site</a>.</div>` : ''}
+    <button class="btn full" data-log="${c.id}" style="margin-top:16px">I paid with this card</button></div>
+    ${rest.length ? list(rest, p, 'Your other cards') : '<p class="mute" style="margin-top:14px">Add another card to compare. <button class="link" data-go2="add">Add cards</button></p>'}`;
+  bind();
+}
+const list = (l, p, t) => l.length ? `<h3>${t}</h3><ul class="rows">${l.map((r) => `<li>${face(r.card, 1)}<div class="g"><b>${esc(full(r.card))}</b><span>${reason(r, p)}</span></div><div class="v">${inr(r.value)}<br><button class="link small" style="padding:0" data-log="${r.card.id}" aria-label="I paid with ${esc(full(r.card))}">I used this</button></div></li>`).join('')}</ul>` : '';
+function bind() {
+  $('#res').querySelectorAll('[data-log]').forEach((b) => b.onclick = () => {
+    const p = place(S.place), l = ranked(p, S.amount), r = l.find((x) => x.card.id === b.dataset.log);
+    S.log.push({ id: Date.now().toString(36), date: today(), card: r.card.id, place: p.id, amount: S.amount, value: r.value, best: l[0].value, bestCard: l[0].card.id, grp: r.grp, special: r.special, base: r.base });
+    save(); result(); toast(`Saved. ${inr(r.value)} earned.`);
+  });
+  const g = $('#res [data-go2]'); if (g) g.onclick = openAdd;
+}
+function openAdd() { draft = new Set(S.mine); go('add'); }
+
+// ---- my cards ----
+function drawCards() {
+  const best = [['Food delivery', 'swiggy'], ['Amazon', 'amazon'], ['Flipkart', 'flipkart'], ['Groceries', 'supermarket'], ['Eating out', 'restaurant'], ['Other websites', 'online'], ['Other shops', 'shop'], ['Bills', 'bill'], ['Flights', 'airline']];
+  app.innerHTML = `<h2>My cards</h2><div class="two"><div>${S.mine.map(card).map((c) => {
+    const o = S.opts[c.id] || {}, y = spend(c.id);
+    return `<div class="box"><div class="hd">${face(c, 1)}<div class="g"><b>${esc(c.name)}</b><span class="mute">${esc(c.bank)}</span></div></div>
+      <div class="small" style="margin-top:10px">${c.feeNote ? esc(c.feeNote) : c.fee ? `Yearly fee ${inr(c.fee)} + GST${c.waive ? `, waived when you spend ${inr(c.waive)} in a year` : ''}.` : 'No yearly fee.'}</div>
+      ${c.waive ? `<div class="meter"><i style="width:${Math.min(100, y / c.waive * 100)}%"></i></div><div class="small mute">${inr(y)} saved here in the last 12 months${y >= c.waive ? '. Waiver target reached.' : `, ${inr(c.waive - y)} to go.`}</div>` : ''}
+      ${c.opt ? (c.opt.type === 'bool' ? `<label class="check"><input type="checkbox" data-o="${c.id}" ${(o[c.opt.key] ?? c.opt.def) ? 'checked' : ''}> ${esc(c.opt.label)}</label>` : `<div class="field" style="margin:12px 0 0"><label for="o-${c.id}" class="small">${esc(c.opt.label)}</label><input type="number" min="0" id="o-${c.id}" data-o="${c.id}" value="${o[c.opt.key] ?? c.opt.def}"></div>`) : ''}
+      <details><summary>Rates, source and remove</summary>${rules(c)}
+        ${c.pv ? `<div class="field"><label for="pv-${c.id}" class="small">What one point is worth to you (₹)</label><input type="number" id="pv-${c.id}" data-pv="${c.id}" min="0" step="0.05" value="${o.pv ?? c.pv}"></div>` : ''}
+        <p class="small mute">${c.seen === 'page' ? `Read on the bank’s page or terms, ${CHECKED}.` : `From search extracts of HDFC’s own pages, ${CHECKED}. We couldn’t open the page itself.`} <a href="${c.url}" target="_blank" rel="noopener" style="color:var(--deep)">Bank’s page</a></p>
+        <button class="link" data-rm="${c.id}">Remove this card</button></details></div>`;
+  }).join('')}<button class="btn full" id="add">Add or change cards</button></div>
+  <div><h3 style="margin-top:4px">Which card for what</h3><p class="small mute">Best of your cards on a ₹1,000 payment today.</p><ul class="rows">${best.map(([n, id]) => { const r = ranked(place(id), 1000)[0]; return `<li>${r.value ? face(r.card, 1) : ''}<div class="g"><b>${n}</b><span>${r.value ? esc(full(r.card)) : 'None of your cards earns here'}</span></div><div class="v">${r.value ? inr(r.value) : ''}</div></li>`; }).join('')}</ul></div></div>`;
+  $('#add').onclick = openAdd;
+  const set = (id, k, v) => { S.opts[id] = { ...S.opts[id], [k]: v }; save(); };
+  app.querySelectorAll('[data-o]').forEach((i) => i.onchange = () => { const c = card(i.dataset.o); set(c.id, c.opt.key, c.opt.type === 'bool' ? i.checked : Math.max(0, +i.value || 0)); draw(); toast('Saved'); });
+  app.querySelectorAll('[data-pv]').forEach((i) => i.onchange = () => { const c = card(i.dataset.pv), n = +i.value; set(c.id, 'pv', n > 0 ? n : c.pv); draw(); toast('Saved'); });
+  app.querySelectorAll('[data-rm]').forEach((b) => b.onclick = () => { S.mine = S.mine.filter((x) => x !== b.dataset.rm); save(); toast('Card removed. Its saved payments stay in Rewards.'); if (S.mine.length) draw(); else { draft = new Set(); go('start'); } });
+}
+function rules(c) {
+  const rate = (r) => (r.pct != null ? pct(r.pct) : `${r.pts} point${r.pts > 1 ? 's' : ''} per ₹${r.per}`);
+  const where = (r) => { const t = (r.places ? r.places.map((x) => place(x).name) : r.cats ? r.cats.map((x) => CATS[x]) : [r.online === true ? 'Online' : r.online === false ? 'In shops' : 'Everything else']).join(', '); return t + (r.when ? ' with Prime' : ''); };
+  const lim = (r) => [r.cap && `limit ${r.pct != null ? inr(r.cap) : r.cap.toLocaleString('en-IN') + ' points'} a ${r.capPer || 'month'}`, r.capBase && `limit ${r.capBase}× your 1% cashback`, r.min && `from ${inr(r.min)}`].filter(Boolean).join(', ');
+  const catchAll = c.rules.some((r) => !r.places && !r.cats && r.online == null) || (c.rules.some((r) => r.online === true && !r.cats) && c.rules.some((r) => r.online === false && !r.cats));
+  return `<ul class="rows">${[...c.rules, ...(catchAll ? [] : [c.base])].map((r) => `<li><div class="g"><b>${esc(where(r))}</b><span>${lim(r)}</span></div><div class="v">${rate(r)}</div></li>`).join('')}<li><div class="g"><b>Earns nothing</b><span>${c.none.map((x) => CATS[x]).join(', ')}${c.id === 'axis-ace' ? ' (bills and recharges do earn through Google Pay)' : c.id === 'axis-airtel' ? ' (bills and recharges do earn through Airtel Thanks)' : c.id === 'icici-hpcl' ? ' (HPCL pumps do earn)' : ''}</span></div></li></ul>`;
+}
+function spend(id) { const f = new Date(); f.setFullYear(f.getFullYear() - 1); const d = f.toISOString().slice(0, 10); return S.log.reduce((s, e) => (e.card === id && e.date > d ? s + e.amount : s), 0); }
+
+// ---- rewards ----
+function drawSaved() {
+  const m = today().slice(0, 7), mon = S.log.filter((e) => e.date.startsWith(m)), sum = (l, f) => l.reduce((s, e) => s + f(e), 0);
+  const got = sum(mon, (e) => e.value), miss = sum(mon, (e) => Math.max(0, e.best - e.value)), sp = sum(mon, (e) => e.amount);
+  const by = [...new Set(mon.map((e) => e.card))].map((id) => ({ c: card(id), v: sum(mon.filter((e) => e.card === id), (e) => e.value), a: sum(mon.filter((e) => e.card === id), (e) => e.amount) })).sort((a, b) => b.v - a.v);
+  app.innerHTML = `<h2>Rewards this month</h2>${S.log.length ? `<div class="totals"><div class="good"><b>${inr(got)}</b>earned on ${inr(sp)}</div><div class="${miss >= 1 ? 'bad' : ''}"><b>${inr(miss)}</b>missed by using another card</div></div>
+    <div class="two"><div>${by.length ? `<h3>By card</h3><ul class="rows">${by.map((x) => `<li>${face(x.c, 1)}<div class="g"><b>${esc(full(x.c))}</b><span>${inr(x.a)} spent</span></div><div class="v">${inr(x.v)}</div></li>`).join('')}</ul>` : '<p class="mute">Nothing saved this month yet.</p>'}
+      <p class="small mute">Estimates, not your bank’s figures. Limits here follow the calendar month. Some banks follow your statement date.</p><button class="btn alt" id="csv">Download as CSV</button></div>
+    <div><h3>Payments</h3><ul class="rows">${[...S.log].reverse().slice(0, 100).map((e) => `<li><div class="g"><b>${esc(place(e.place) ? place(e.place).name : e.place)}, ${inr(e.amount)}</b><span>${new Date(e.date + 'T00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}, ${esc(full(card(e.card)))}${e.best - e.value >= 1 && card(e.bestCard) ? `. ${esc(card(e.bestCard).name)} would have given ${inr(e.best)}` : ''}</span></div><div class="v">${inr(e.value)}<br><button class="link small" style="padding:0" data-del="${e.id}" aria-label="Delete this payment">Delete</button></div></li>`).join('')}</ul></div></div>`
+    : `<p class="lead">Nothing saved yet. After you pay, tap “I paid with this card” and your rewards add up here. It also keeps count of each card’s monthly limit.</p><button class="btn" id="topay">Find my best card</button>`}`;
+  if ($('#topay')) $('#topay').onclick = () => go('pay');
+  app.querySelectorAll('[data-del]').forEach((b) => b.onclick = () => { S.log = S.log.filter((e) => e.id !== b.dataset.del); save(); draw(); toast('Payment deleted'); });
+  if ($('#csv')) $('#csv').onclick = () => {
+    const rows = [['Date', 'Card', 'Place', 'Amount', 'Earned', 'Best card', 'Best card would earn'], ...S.log.map((e) => [e.date, full(card(e.card)), place(e.place) ? place(e.place).name : e.place, e.amount, e.value.toFixed(2), card(e.bestCard) ? full(card(e.bestCard)) : '', e.best.toFixed(2)])];
+    const u = URL.createObjectURL(new Blob(['\ufeff' + rows.map((r) => r.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(',')).join('\r\n')], { type: 'text/csv' })), a = document.createElement('a');
+    a.href = u; a.download = 'konsa-card-rewards.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000);
+  };
+}
+document.querySelectorAll('nav button').forEach((b) => b.onclick = () => go(b.dataset.go));
+draw();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
