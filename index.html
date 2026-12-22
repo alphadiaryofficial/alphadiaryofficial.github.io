@@ -682,12 +682,12 @@ html[data-theme=dark] .bsteps li::before{background:#7c6cf2}
     <ol class="note" style="padding-left:20px;line-height:1.7;margin:0">
       <li><a href="live-prices-sheet.xlsx" download>Download the price sheet template</a>. It already lists all Nifty 500 stocks and the main indices.</li>
       <li>Upload it to <a href="https://drive.google.com" target="_blank" rel="noopener">Google Drive</a>, open it, then <b>File → Save as Google Sheets</b>. Prices appear within a minute.</li>
-      <li>In that Google Sheet: <b>File → Share → Publish to web</b>. Choose the <b>Prices</b> tab and <b>Comma-separated values (.csv)</b>, then <b>Publish</b>.</li>
-      <li>Copy the link (it ends in <code>output=csv</code>), paste it below and tap <b>Save &amp; sync</b>.</li>
+      <li>In that Google Sheet tap <b>Share</b>, set <b>General access</b> to <b>Anyone with the link · Viewer</b>, and <b>Copy link</b>. (Or use <b>File → Share → Publish to web</b> with the <b>Prices</b> tab as CSV.)</li>
+      <li>Paste the link below and tap <b>Save &amp; sync</b>.</li>
     </ol>
   </div>
   <div class="row">
-    <input id="sheetUrl" type="url" placeholder="https://docs.google.com/spreadsheets/d/e/…/pub?gid=0&amp;single=true&amp;output=csv" style="flex:1 1 320px">
+    <input id="sheetUrl" type="url" placeholder="https://docs.google.com/spreadsheets/d/…" style="flex:1 1 320px">
     <button class="btn" id="sheetSave">Save &amp; sync</button>
     <button class="btn alt" id="sheetRemove">Disconnect</button>
   </div>
@@ -1746,12 +1746,16 @@ const nowTime=()=>new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'
 let syncing=false,syncErr='';
 function sheetCsvUrl(u){
   u=u.trim();if(!u)return'';
+  if(/^https:\/\/drive\.google\.com\/file\//.test(u))throw new Error('That is a Drive file link (probably the Excel copy). Open it, choose Save as Google Sheets, and share that Google Sheet instead.');
   if(!/^https:\/\/docs\.google\.com\/spreadsheets\//.test(u))throw new Error('That is not a Google Sheets link.');
   if(/\/d\/e\//.test(u)){// published link
     u=u.replace('/pubhtml','/pub');
     const x=new URL(u);x.searchParams.set('output','csv');return x.toString();
   }
-  throw new Error('Use the "Publish to web" link (it contains /d/e/), not the normal share link.');
+  // A normal share link ("Anyone with the link can view"): read the Prices tab as CSV
+  const m=u.match(/\/spreadsheets\/d\/([\w-]{20,})/);
+  if(m)return`https://docs.google.com/spreadsheets/d/${m[1]}/gviz/tq?tqx=out:csv&headers=1&sheet=Prices`;
+  throw new Error('Use the Google Sheet\'s share link or its "Publish to web" link.');
 }
 // A price sheet built into the app (config.js pricesSheetUrl) is used until you connect your own
 const BUILTIN_SHEET=(()=>{try{return sheetCsvUrl(CFG.pricesSheetUrl||'')}catch(e){return''}})();
