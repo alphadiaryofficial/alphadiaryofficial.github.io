@@ -20,6 +20,10 @@ window.APP_CONFIG = {
     { id: 'yearly', name: 'Pro yearly', price: 1499, per: 'year', note: 'Save 37%' },
   ],
 
+  // Live prices for everyone: the "Publish to web" CSV link of your copy of live-prices-sheet.xlsx
+  // (Prices tab, ends in output=csv). Every device uses it until someone connects their own sheet in Settings.
+  pricesSheetUrl: '',
+
   // Shown on the plans card and paywalls
   supportEmail: '',
 };

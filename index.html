@@ -330,6 +330,8 @@ html[data-theme=dark] .qhelp i{background:#7c6cf2}
 .hsteps{margin:0 0 12px;padding-left:22px;line-height:1.6}.hsteps li{margin-bottom:6px}
 .hbox{background:var(--bg3);border-radius:14px;padding:12px 14px;margin-top:10px;font-size:14px}.hbox h4{margin:0 0 6px;font-size:14px}.hbox ul{margin:0;padding-left:18px;line-height:1.55}
 .hcols{font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--bg2);border-radius:8px;padding:6px 8px;display:block;overflow-x:auto;white-space:nowrap;margin:6px 0}
+
+.impbar{margin:-6px 0 16px}.impbox{margin-bottom:18px;border:2px dashed color-mix(in srgb,var(--sky) 35%,transparent)!important}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -370,7 +372,7 @@ html[data-theme=dark] .qhelp i{background:#7c6cf2}
     <span class="note">Compare using</span>
     <div class="seg" id="cmpSeg"><button data-m="dep">Deposits &amp; withdrawals</button><button data-m="trades">Buys &amp; sells</button></div>
   </div>
-  <div class="card" id="emptyDash" hidden><h3>Start your journal</h3><p>Add trades one by one, or paste them from your Google Sheet. Add your deposits too, so the app can track cash and compare you with funds the way an investor would.</p><div class="row"><button class="btn" data-go="trades">Add a trade</button><button class="btn alt" data-go="set">Import from sheet</button><button class="btn alt" data-go="funds">Add deposits</button></div></div>
+  <div class="card" id="emptyDash" hidden><h3>Start your journal</h3><p>Add trades one by one, or paste them from your Google Sheet. Add your deposits too, so the app can track cash and compare you with funds the way an investor would.</p><div class="row"><button class="btn" data-go="trades">Add a trade</button><button class="btn alt" data-imp="trades">Import trades CSV</button><button class="btn alt" data-go="funds">Add deposits</button></div></div>
   <div id="dashBody">
   <div class="grid2">
     <div class="card">
@@ -448,7 +450,16 @@ html[data-theme=dark] .qhelp i{background:#7c6cf2}
 <!-- TRADES -->
 <section id="trades">
   <h2>Trades</h2>
-  <p class="sub" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">Add trades one at a time below, or bring in your whole history from your broker in Settings → Import trades. <button type="button" class="qhelp" data-help="trades"><i>?</i>How to import from your broker</button></p>
+  <div class="row impbar"><button class="btn" id="trImpOpen" type="button"><span aria-hidden="true">⇪</span> Import CSV (bulk)</button><button type="button" class="qhelp" data-help="trades"><i>?</i>How to get it from your broker</button></div>
+  <div class="card impbox" id="trImpBox" hidden>
+    <h3 style="margin-top:0">Import trades in bulk</h3>
+    <p class="note">Choose your broker's <b>tradebook</b> CSV (Zerodha, Dhan, Groww, Angel One, Fyers, Upstox…) or paste rows from Google Sheets. Columns are matched by name: <b>Date, Symbol, Buy/Sell, Qty, Price</b>, and optionally <b>Exchange, Charges, SL, Target, Setup, Notes</b>. Leave Charges out to have them worked out from your broker. Trades go into the portfolio selected at the top.</p>
+    <label>CSV file <input type="file" id="csvFile" accept=".csv,.tsv,.txt,.xls,.xlsx"></label>
+    <p class="note" style="margin:10px 0 4px">Or paste the rows (with the header row):</p>
+    <textarea id="csvIn" placeholder="Date,Symbol,Type,Qty,Price,SL,Target,Setup,Notes" style="font-family:ui-monospace,monospace;font-size:14px;min-height:110px"></textarea>
+    <label class="row" style="color:var(--ink);margin-top:8px;flex-wrap:nowrap;align-items:flex-start;gap:8px"><input type="checkbox" id="csvReplace" style="width:auto;min-height:0;margin-top:4px"> Replace this portfolio's trades (instead of adding to them)</label>
+    <div class="row" style="margin-top:10px"><button class="btn" id="csvImport">Import</button><button class="btn alt" type="button" data-impclose="trades">Cancel</button></div>
+  </div>
   <form id="tradeForm" class="card form">
     <input type="hidden" id="f_id">
     <label>Date<input type="date" id="f_date" required></label>
@@ -480,6 +491,15 @@ html[data-theme=dark] .qhelp i{background:#7c6cf2}
 <section id="funds">
   <h2>Funds</h2>
   <p class="sub">Deposits and withdrawals for this portfolio. With these, the app knows your cash, total assets and exposure, and can compare you with benchmarks the way a fund would.</p>
+  <div class="row impbar"><button class="btn" id="fdImpOpen" type="button"><span aria-hidden="true">⇪</span> Import CSV (bulk)</button><button type="button" class="qhelp" data-help="funds"><i>?</i>How to get it from your broker</button></div>
+  <div class="card impbox" id="fdImpBox" hidden>
+    <h3 style="margin-top:0">Import deposits and withdrawals</h3>
+    <p class="note">Load your broker's <b>ledger</b> (funds statement): the app picks out the money you added and withdrew, and leaves out trades and charges. Or use your own list with <b>Date</b>, <b>Amount</b> (negative for withdrawals) or <b>Type</b> + <b>Amount</b>, and optionally <b>Description</b>.</p>
+    <label>CSV file <input type="file" id="fundFile" accept=".csv,.tsv,.txt,.xls,.xlsx,text/csv"></label>
+    <p class="note" style="margin:8px 0 4px">Or paste the rows:</p>
+    <textarea id="fundCsv" placeholder="Date,Type,Amount,Description"></textarea>
+    <div class="row" style="margin-top:10px"><button class="btn" id="fundImport">Import</button><button class="btn alt" type="button" data-impclose="funds">Cancel</button></div>
+  </div>
   <div class="kpis" id="fundKpis"></div>
   <form id="fundForm" class="card form">
     <label>Date<input type="date" id="fd_date" required></label>
@@ -491,15 +511,6 @@ html[data-theme=dark] .qhelp i{background:#7c6cf2}
   <div class="row" style="justify-content:space-between;margin:24px 0 8px"><h3 style="margin:0">Transaction history</h3>
     <div class="row"><button class="btn alt sm" id="fundCsvOut" title="Deposits and withdrawals; can be imported back">Download CSV</button><button class="btn alt sm" id="ledgerCsv" title="Every rupee in and out, with the cash balance after each">Cash ledger CSV</button></div></div>
   <div class="scroll"><table class="stack" id="fundTable"></table></div>
-  <details>
-    <summary>Import deposits and withdrawals from CSV</summary>
-    <p class="note">Load your broker's <b>ledger</b> (funds statement): the app picks out the money you added and withdrew, and leaves out trades and charges. Or use your own list with <b>Date</b>, <b>Amount</b> (negative for withdrawals) or <b>Type</b> + <b>Amount</b>, and optionally <b>Description</b>.</p>
-    <p style="margin:0 0 10px"><button type="button" class="qhelp" data-help="funds"><i>?</i>How to get this file from your broker</button></p>
-    <label>CSV file <input type="file" id="fundFile" accept=".csv,.tsv,.txt,.xls,.xlsx,text/csv"></label>
-    <p class="note" style="margin:8px 0 4px">Or paste the rows:</p>
-    <textarea id="fundCsv" placeholder="Date,Type,Amount,Description"></textarea>
-    <div class="row" style="margin-top:8px"><button class="btn" id="fundImport">Import</button></div>
-  </details>
 </section>
 
 <!-- CHARGES -->
@@ -649,7 +660,15 @@ html[data-theme=dark] .qhelp i{background:#7c6cf2}
   </div>
 
   <h3 id="sheetSec">Live prices from Google Sheet</h3>
-  <p class="note">Use the <b>live-prices-sheet</b> template: in Google Sheets go to File → Share → Publish to web, choose the <b>Prices</b> tab and <b>Comma-separated values (.csv)</b>, publish, and paste the link here. Prices then refresh when you open the app and every 5 minutes while it's open.</p>
+  <div class="card" style="margin-bottom:10px">
+    <p class="note" style="margin-top:0">Prices come from a Google Sheet that uses Google Finance (up to about 20 minutes delayed). They refresh when you open the app and every 5 minutes while it's open. Without a sheet, the app uses each day's NSE closing price.</p>
+    <ol class="note" style="padding-left:20px;line-height:1.7;margin:0">
+      <li><a href="live-prices-sheet.xlsx" download>Download the price sheet template</a>. It already lists all Nifty 500 stocks and the main indices.</li>
+      <li>Upload it to <a href="https://drive.google.com" target="_blank" rel="noopener">Google Drive</a>, open it, then <b>File → Save as Google Sheets</b>. Prices appear within a minute.</li>
+      <li>In that Google Sheet: <b>File → Share → Publish to web</b>. Choose the <b>Prices</b> tab and <b>Comma-separated values (.csv)</b>, then <b>Publish</b>.</li>
+      <li>Copy the link (it ends in <code>output=csv</code>), paste it below and tap <b>Save &amp; sync</b>.</li>
+    </ol>
+  </div>
   <div class="row">
     <input id="sheetUrl" type="url" placeholder="https://docs.google.com/spreadsheets/d/e/…/pub?gid=0&amp;single=true&amp;output=csv" style="flex:1 1 320px">
     <button class="btn" id="sheetSave">Save &amp; sync</button>
@@ -670,14 +689,8 @@ html[data-theme=dark] .qhelp i{background:#7c6cf2}
     </div>
   </details>
 
-  <h3 style="display:flex;flex-wrap:wrap;gap:10px;align-items:center" id="importTrades">Import trades from your broker, Google Sheets or CSV <button type="button" class="qhelp" data-help="trades"><i>?</i>Help</button></h3>
-  <p class="note">Paste your sheet with a header row, or pick a .csv file. Columns are matched by name: <b>Date, Symbol, Side/Type (Buy/Sell), Qty, Price</b>, and optionally <b>Exchange, Charges, SL, Target, Setup, Notes</b>. Leave Charges out to have them worked out from your broker. Trades go into the portfolio selected at the top.</p>
-  <textarea id="csvIn" placeholder="Date,Symbol,Type,Qty,Price,SL,Target,Setup,Notes" style="font-family:ui-monospace,monospace;font-size:14px;min-height:120px"></textarea>
-  <div class="row" style="margin-top:8px">
-    <input type="file" id="csvFile" accept=".csv,.tsv,.txt,.xls,.xlsx" style="width:auto">
-    <label class="row" style="color:var(--ink)"><input type="checkbox" id="csvReplace" style="width:auto;min-height:0"> Replace this portfolio's trades</label>
-    <button class="btn" id="csvImport">Import</button>
-  </div>
+  <h3>Import from your broker</h3>
+  <div class="card row"><span class="note" style="margin:0;flex:1 1 240px">Bring in your trades, deposits and holdings from your broker's CSV files.</span><button class="btn alt sm" data-imp="trades">Import trades</button><button class="btn alt sm" data-imp="funds">Import funds</button><button class="btn alt sm" data-imp="pos">Import holdings</button></div>
 
   <h3>Backup &amp; restore</h3>
   <div class="card">
@@ -988,7 +1001,7 @@ function render(){applyGates();
   $('setupList').innerHTML=[...new Set(P().trades.map(t=>t.setup).filter(Boolean))].map(s=>`<option value="${esc(s)}">`).join('');
 }
 function renderMarkets(){
-  const el=$('markets'),ix=S.sheetUrl&&S.indices||[];el.hidden=!ix.length;if(!ix.length)return;
+  const el=$('markets'),ix=sheetSrc()&&S.indices||[];el.hidden=!ix.length;if(!ix.length)return;
   const stale=new Date(S.indicesAt||0).toDateString()!==new Date().toDateString();
   const chip=(n,v,c,me)=>`<div class="mk ${me?'me':''}"><span>${esc(n)}</span><b>${v}</b>${c==null?'':`<small class="${cls(c)}">${pct(c,2)}</small>`}</div>`;
   el.innerHTML=(C.dayPct!=null?chip('Your portfolio today',cmp(C.dayChg),C.dayPct,1):'')+ix.map(x=>chip(x.name,(+x.p).toLocaleString('en-IN',{maximumFractionDigits:2}),stale?null:x.c)).join('');
@@ -1698,12 +1711,15 @@ function sheetCsvUrl(u){
   }
   throw new Error('Use the "Publish to web" link (it contains /d/e/), not the normal share link.');
 }
+// A price sheet built into the app (config.js pricesSheetUrl) is used until you connect your own
+const BUILTIN_SHEET=(()=>{try{return sheetCsvUrl(CFG.pricesSheetUrl||'')}catch(e){return''}})();
+const sheetSrc=()=>S.sheetUrl||(S.sheetOff?'':BUILTIN_SHEET),usingBuiltin=()=>!S.sheetUrl&&!!sheetSrc();
 const pctNum=v=>{const t=String(v??'').replace(/[%,\s+]/g,'').replace('−','-');if(t==='')return null;const n=+t;return isFinite(n)?(String(v).includes('%')?n/100:n):null};
 async function syncPrices(manual){
-  if(!S.sheetUrl||syncing)return;
+  if(!sheetSrc()||syncing)return;
   syncing=true;syncErr='';renderSync();
   try{
-    const r=await fetch(S.sheetUrl,{cache:'no-store'});
+    const r=await fetch(sheetSrc(),{cache:'no-store'});
     if(!r.ok)throw new Error('Google returned error '+r.status+'. Is the sheet still published?');
     const txt=await r.text();
     if(/^\s*<!DOCTYPE|<html/i.test(txt))throw new Error('Got a web page, not CSV. Publish the Prices tab as "Comma-separated values (.csv)".');
@@ -1729,26 +1745,28 @@ async function syncPrices(manual){
   }finally{syncing=false;render()}
 }
 function renderSync(){
-  const on=!!S.sheetUrl;
-  $('syncNow').hidden=!on;$('syncSetup').textContent=on?'Sheet settings':'Connect Google Sheet';
+  const on=!!sheetSrc(),bi=usingBuiltin(),src=bi?'the app\'s price sheet':'your Google Sheet';
+  $('syncNow').hidden=!on;$('syncSetup').textContent=on?'Sheet settings':'Connect live prices';
   $('syncNow').disabled=syncing;$('syncNow').textContent=syncing?'Refreshing…':'Refresh prices';
   const when=S.sheetAt?new Date(S.sheetAt).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
   const msg=!on?'Live prices: not connected. Connect your Google Sheet to update prices by themselves.':
-    syncing?'Fetching prices from your sheet…':
+    syncing?`Fetching prices from ${src}…`:
     syncErr?'<span class="down">Price sync failed: '+esc(syncErr)+'</span>':
-    `Live prices from your Google Sheet: ${S.sheetCount||0} stocks, last synced ${esc(when)}.`;
-  $('syncStatus').innerHTML=msg;$('sheetMsg').innerHTML=on?msg:'';
+    `Live prices from ${src}: ${S.sheetCount||0} stocks, last synced ${esc(when)||'just now'}.`;
+  $('syncStatus').innerHTML=msg;$('sheetMsg').innerHTML=on?msg+(bi?' You can also connect your own sheet below.':''):(BUILTIN_SHEET&&S.sheetOff?'The app\'s price sheet is switched off. <button class="btn alt sm" id="sheetBuiltinOn">Use it again</button>':'');
   if(document.activeElement!==$('sheetUrl'))$('sheetUrl').value=S.sheetUrlRaw||'';
   const miss=missing();
   const box=$('missingBox');box.hidden=!miss.length||syncing||!!syncErr||!S.sheetAt;
-  if(!box.hidden)box.innerHTML=`<b>Not in your sheet:</b> ${miss.map(esc).join(', ')}. Add ${miss.length>1?'these symbols':'this symbol'} to column A of the Prices tab. <button class="btn alt sm" id="copyMissing">Copy</button>`;
+  if(!box.hidden)box.innerHTML=bi?`<b>No live price for:</b> ${miss.map(esc).join(', ')}. ${miss.length>1?'These aren\'t':'This isn\'t'} in the app's price sheet yet, so the last NSE close is used. To get live prices, connect your own Google Sheet in Settings and add ${miss.length>1?'them':'it'} to column A. <button class="btn alt sm" id="copyMissing">Copy</button>`:`<b>Not in your sheet:</b> ${miss.map(esc).join(', ')}. Add ${miss.length>1?'these symbols':'this symbol'} to column A of the Prices tab. <button class="btn alt sm" id="copyMissing">Copy</button>`;
 }
-const missing=()=>S.sheetUrl&&C?[...new Set(S.ports.flatMap(p=>(p.id===S.cur?C:compute(p)).holds.filter(h=>h.src!=='sheet'||h.priceDate!==today()).map(h=>h.sym)))]:[];
+const missing=()=>sheetSrc()&&C?[...new Set(S.ports.flatMap(p=>(p.id===S.cur?C:compute(p)).holds.filter(h=>h.src!=='sheet'||h.priceDate!==today()).map(h=>h.sym)))]:[];
 $('syncNow').onclick=()=>syncPrices(true);
 $('syncSetup').onclick=()=>{show('set');$('sheetSec').scrollIntoView({behavior:'smooth'});$('sheetUrl').focus()};
 $('missingBox').addEventListener('click',async e=>{if(e.target.id!=='copyMissing')return;const t=missing().join('\n');try{await navigator.clipboard.writeText(t);toast('Symbols copied')}catch(err){toast(t.replace(/\n/g,', '))}});
-$('sheetSave').onclick=()=>{try{const raw=$('sheetUrl').value.trim(),u=sheetCsvUrl(raw);if(!u)return toast('Paste your published sheet link');S.sheetUrl=u;S.sheetUrlRaw=raw;S.sheetAt=null;save();syncPrices(true)}catch(e){$('sheetMsg').innerHTML='<span class="down">'+esc(e.message)+'</span>'}};
-$('sheetRemove').onclick=()=>{S.sheetUrl='';S.sheetUrlRaw='';S.sheetAt=null;syncErr='';$('sheetUrl').value='';save();render();toast('Sheet disconnected')};
+$('sheetSave').onclick=()=>{try{const raw=$('sheetUrl').value.trim(),u=sheetCsvUrl(raw);if(!u)return toast('Paste your published sheet link');S.sheetUrl=u;S.sheetUrlRaw=raw;S.sheetOff=false;S.sheetAt=null;save();syncPrices(true)}catch(e){$('sheetMsg').innerHTML='<span class="down">'+esc(e.message)+'</span>'}};
+$('sheetRemove').onclick=()=>{const own=!!S.sheetUrl;S.sheetUrl='';S.sheetUrlRaw='';if(!own&&BUILTIN_SHEET)S.sheetOff=true;S.sheetAt=null;syncErr='';$('sheetUrl').value='';save();render();
+  if(own&&BUILTIN_SHEET){toast('Your sheet is disconnected: using the app\'s price sheet');syncPrices(true)}else toast('Live prices disconnected')};
+document.addEventListener('click',e=>{if(e.target.id==='sheetBuiltinOn'){S.sheetOff=false;save();syncPrices(true)}});
 setInterval(()=>{if(document.visibilityState==='visible'||notifyOn())syncPrices(false)},5*60*1000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.sheetAt&&Date.now()-S.sheetAt>60*1000)syncPrices(false)});
 
@@ -1957,30 +1975,37 @@ function confetti(){if(RM.matches)return;const c=document.createElement('canvas'
 
 
 
+
+// ---------- bulk import boxes (Trades, Funds) ----------
+const IMPBOX={trades:['trades','trImpBox'],funds:['funds','fdImpBox'],pos:['pos','posImportBox']};
+function openImport(k){const[tab,box]=IMPBOX[k];show(tab);$(box).hidden=false;setTimeout(()=>$(box).scrollIntoView({behavior:RM.matches?'auto':'smooth',block:'start'}),60)}
+$('trImpOpen').onclick=()=>{const b=$('trImpBox');b.hidden=!b.hidden;if(!b.hidden)b.scrollIntoView({behavior:'smooth',block:'nearest'})};
+$('fdImpOpen').onclick=()=>{const b=$('fdImpBox');b.hidden=!b.hidden;if(!b.hidden)b.scrollIntoView({behavior:'smooth',block:'nearest'})};
+document.addEventListener('click',e=>{const o=e.target.closest('[data-imp]');if(o)return openImport(o.dataset.imp);const c=e.target.closest('[data-impclose]');if(c)$(IMPBOX[c.dataset.impclose][1]).hidden=true});
 // ---------- "?" help: how to get each file from your broker ----------
 async function readCsvFile(f){if(/\.xlsx?$/i.test(f.name)){toast('That is an Excel file. Open it in Excel or Google Sheets, save it as CSV, then choose the CSV here.');return null}return f.text()}
 const HB=[['zerodha','Zerodha'],['dhan','Dhan'],['groww','Groww'],['angel','Angel One'],['fyers','Fyers'],['upstox','Upstox'],['other','Other / my own sheet']];
 const HELP={
- trades:{t:'Import your trades from your broker',i:'Download your <b>tradebook</b> (all buys and sells) from your broker, then load it in <b>Settings → Import trades</b>. Pick your broker:',
+ trades:{t:'Import your trades from your broker',i:'Download your <b>tradebook</b> (all buys and sells) from your broker, then load it in <b>Trades → Import CSV</b>. Pick your broker:',
   cols:'Date, Symbol, Buy/Sell, Qty, Price, Charges, SL, Target, Setup, Notes',need:'Date, Symbol, Buy/Sell (or Type), Qty and Price (or Value). The rest is optional; leave Charges out and the app works them out from your broker\'s rates.',
   sample:'Date,Symbol,Type,Qty,Price,Charges,SL,Target,Setup,Notes\n15-01-2024,RELIANCE,BUY,10,2450.50,,2300,2800,Breakout,First entry\n20-03-2024,RELIANCE,SELL,10,2890,,,,,Target hit\n',
-  b:{zerodha:['Log in to <b>Console</b> (console.zerodha.com) on a computer, or open Console from the Kite app menu.','Go to <b>Reports → Tradebook</b>.','Choose segment <b>Equity</b> and your date range, then tap <b>Download → CSV</b>. If the range is limited, download one year at a time.','Here: <b>Settings → Import trades</b> → choose the file → <b>Import</b>.'],
-   dhan:['Log in at <b>web.dhan.co</b>.','Open your <b>profile</b> (top right) → <b>Reports</b> → <b>Trade history</b> (Equity).','Choose your date range and download.','If you get an Excel file, save it as CSV (see the tip below), then import it in <b>Settings → Import trades</b>.'],
-   groww:['Open <b>groww.in</b> on a computer and log in.','Go to your <b>profile → Reports → Stocks → Order history</b>.','Choose the date range and download the Excel file.','Save it as CSV and import it in <b>Settings → Import trades</b>. Cancelled and rejected orders are left out by themselves.'],
-   angel:['Log in to the Angel One website or app.','Go to <b>Profile → Reports → Trade book</b> (sometimes called Transaction report).','Choose your dates and download.','Save as CSV if needed, then import it in <b>Settings → Import trades</b>.'],
-   fyers:['Log in to <b>myaccount.fyers.in</b>.','Go to <b>Reports → Tradebook</b> and choose Equity.','Choose your date range and download.','Import it in <b>Settings → Import trades</b>. Symbols like NSE:SBIN-EQ are cleaned up by themselves.'],
-   upstox:['Log in to Upstox on the web.','Go to <b>Reports → Tradebook</b> (under Trade or P&amp;L reports).','Download for your date range and save as CSV if needed.','Import it in <b>Settings → Import trades</b>.'],
-   other:['Keep a header row on top, one trade per row.','Copy the rows from Google Sheets or Excel and paste them into the box in <b>Settings → Import trades</b>, or choose the .csv file.','Not sure of the layout? Download the sample file below and fill it in.']}},
+  b:{zerodha:['Log in to <b>Console</b> (console.zerodha.com) on a computer, or open Console from the Kite app menu.','Go to <b>Reports → Tradebook</b>.','Choose segment <b>Equity</b> and your date range, then tap <b>Download → CSV</b>. If the range is limited, download one year at a time.','Here: <b>Trades → Import CSV</b> → choose the file → <b>Import</b>.'],
+   dhan:['Log in at <b>web.dhan.co</b>.','Open your <b>profile</b> (top right) → <b>Reports</b> → <b>Trade history</b> (Equity).','Choose your date range and download.','If you get an Excel file, save it as CSV (see the tip below), then import it in <b>Trades → Import CSV</b>.'],
+   groww:['Open <b>groww.in</b> on a computer and log in.','Go to your <b>profile → Reports → Stocks → Order history</b>.','Choose the date range and download the Excel file.','Save it as CSV and import it in <b>Trades → Import CSV</b>. Cancelled and rejected orders are left out by themselves.'],
+   angel:['Log in to the Angel One website or app.','Go to <b>Profile → Reports → Trade book</b> (sometimes called Transaction report).','Choose your dates and download.','Save as CSV if needed, then import it in <b>Trades → Import CSV</b>.'],
+   fyers:['Log in to <b>myaccount.fyers.in</b>.','Go to <b>Reports → Tradebook</b> and choose Equity.','Choose your date range and download.','Import it in <b>Trades → Import CSV</b>. Symbols like NSE:SBIN-EQ are cleaned up by themselves.'],
+   upstox:['Log in to Upstox on the web.','Go to <b>Reports → Tradebook</b> (under Trade or P&amp;L reports).','Download for your date range and save as CSV if needed.','Import it in <b>Trades → Import CSV</b>.'],
+   other:['Keep a header row on top, one trade per row.','Copy the rows from Google Sheets or Excel and paste them into the box in <b>Trades → Import CSV</b>, or choose the .csv file.','Not sure of the layout? Download the sample file below and fill it in.']}},
  funds:{t:'Import deposits and withdrawals',i:'Download your broker\'s <b>ledger</b> (funds statement). The app keeps only the money you added and withdrew, and leaves out trades, charges and balances. Pick your broker:',
   cols:'Date, Type, Amount, Description',need:'Date and Amount (negative for withdrawals), or Type (Deposit / Withdrawal) and Amount. A broker ledger with Debit and Credit columns also works.',
   sample:'Date,Type,Amount,Description\n02-01-2024,Deposit,200000,Funds added\n15-06-2024,Withdrawal,25000,Payout to bank\n',
-  b:{zerodha:['Log in to <b>Console</b> (console.zerodha.com).','Go to <b>Funds → Statement</b> (ledger).','Choose your date range and download the CSV.','Here: <b>Funds → Import deposits and withdrawals</b> → choose the file → <b>Import</b>.'],
-   dhan:['Log in at <b>web.dhan.co</b>.','Open <b>profile → Reports → Ledger</b>.','Download for your date range and save it as CSV.','Import it in <b>Funds → Import deposits and withdrawals</b>.'],
+  b:{zerodha:['Log in to <b>Console</b> (console.zerodha.com).','Go to <b>Funds → Statement</b> (ledger).','Choose your date range and download the CSV.','Here: <b>Funds → Import CSV</b> → choose the file → <b>Import</b>.'],
+   dhan:['Log in at <b>web.dhan.co</b>.','Open <b>profile → Reports → Ledger</b>.','Download for your date range and save it as CSV.','Import it in <b>Funds → Import CSV</b>.'],
    groww:['Open <b>groww.in</b> on a computer.','Go to <b>profile → Reports</b> and download the <b>Ledger</b> (or your stocks balance transactions).','Save it as CSV and import it in <b>Funds</b>.'],
    angel:['In Angel One, go to <b>Profile → Reports → Ledger</b>.','Download for your date range and save as CSV if needed.','Import it in <b>Funds</b>.'],
    fyers:['Log in to <b>myaccount.fyers.in</b>.','Go to <b>Reports → Ledger</b> and download it.','Import it in <b>Funds</b>.'],
    upstox:['In Upstox on the web, go to <b>Reports → Ledger</b>.','Download for your date range.','Import it in <b>Funds</b>.'],
-   other:['List each deposit and withdrawal with its date and amount.','Paste the rows into the box in <b>Funds → Import deposits and withdrawals</b>, or choose the .csv file.','Not sure of the layout? Download the sample file below.']}},
+   other:['List each deposit and withdrawal with its date and amount.','Paste the rows into the box in <b>Funds → Import CSV</b>, or choose the .csv file.','Not sure of the layout? Download the sample file below.']}},
  pos:{t:'Import your current holdings',i:'Download your <b>holdings</b> from your broker. Each row becomes an opening buy at your average price, so your cost matches the broker\'s. Pick your broker:',
   cols:'Symbol, Qty, Avg price, LTP',need:'Symbol (or Instrument), Qty, and Avg price (or Invested). LTP, Buy date, SL and Target are optional.',
   sample:'Symbol,Qty,Avg price,LTP,Buy date\nRELIANCE,20,1360.50,1442,15-01-2024\nTCS,5,3820,3950,\n',
@@ -2151,7 +2176,7 @@ $('priceCopy').onclick=async()=>{const s=C.holds.map(h=>h.sym).join('\n');try{aw
 $('fundForm').addEventListener('submit',e=>{e.preventDefault();const amt=+$('fd_amt').value;if(!(amt>0))return toast('Enter an amount');dropSample();
   P().funds.push({id:uid(),date:$('fd_date').value,type:$('fd_type').value,amt,note:$('fd_note').value.trim()||($('fd_type').value==='dep'?'Funds added':'Funds withdrawn')});save();render();$('fd_amt').value='';$('fd_note').value='';toast('Saved')});
 $('fundTable').addEventListener('click',async e=>{const b=e.target.closest('[data-delf]');if(b&&await ask('Delete this entry?')){P().funds=P().funds.filter(f=>f.id!==b.dataset.delf);save();render()}});
-$('fundImport').onclick=()=>importFunds($('fundCsv').value);
+$('fundImport').onclick=()=>{if(!$('fundCsv').value.trim())return toast('Choose a CSV file or paste the rows');importFunds($('fundCsv').value);if(!$('fundCsv').value)$('fdImpBox').hidden=true};
 // charges
 $('brokerSel').onchange=e=>{const p=P();if(e.target.value==='custom'&&!p.rates){const b=BROKERS[p.broker]||BROKERS[DEFAULT_BROKER];p.rates={del:{...b.del},intra:{...b.intra},dp:b.dp}}p.broker=e.target.value;p.brokerSet=true;save();render();toast('Charges now use '+BROKERS[p.broker].name)};
 $('caBox').addEventListener('change',e=>{const c=e.target.closest('[data-ca]');if(!c)return;const p=P(),k=c.dataset.ca;p.caOff=(p.caOff||[]).filter(x=>x!==k);p.caOn=(p.caOn||[]).filter(x=>x!==k);(c.checked?p.caOn:p.caOff).push(k);save();setTimeout(render);toast(c.checked?'Applied':'Not applied')});
@@ -2184,9 +2209,9 @@ $('benchCfg').addEventListener('click',e=>{const r=e.target.closest('[data-rmb]'
 $('nb_add').onclick=()=>{const name=$('nb_name').value.trim(),code=$('nb_code').value.trim();if(!name||!/^\d+$/.test(code))return toast('Enter a name and a numeric scheme code');
   const b={id:'c'+uid(),name,code,on:true,custom:true,pinned:true};S.bench.push(b);save();$('nb_name').value='';$('nb_code').value='';resolveBench(b,true).then(()=>{toast('Added '+name);render()}).catch(err=>{toast(err.message);render()})};
 $('navRefresh').onclick=()=>refreshNavs(true);
-$('csvImport').onclick=()=>importCSV($('csvIn').value,$('csvReplace').checked);
-$('csvFile').onchange=async e=>{const f=e.target.files[0];if(f){const t=await readCsvFile(f);if(t!=null)$('csvIn').value=t;e.target.value=''}};
-$('fundFile').onchange=async e=>{const f=e.target.files[0];if(f){const t=await readCsvFile(f);if(t!=null)$('fundCsv').value=t;e.target.value=''}};
+$('csvImport').onclick=()=>{if(!$('csvIn').value.trim())return toast('Choose a CSV file or paste the rows');importCSV($('csvIn').value,$('csvReplace').checked);if(!$('csvIn').value)$('trImpBox').hidden=true};
+$('csvFile').onchange=async e=>{const f=e.target.files[0];if(f){const t=await readCsvFile(f);if(t!=null){$('csvIn').value=t;toast(`Loaded ${f.name}: tap Import`)}e.target.value=''}};
+$('fundFile').onchange=async e=>{const f=e.target.files[0];if(f){const t=await readCsvFile(f);if(t!=null){$('fundCsv').value=t;toast(`Loaded ${f.name}: tap Import`)}e.target.value=''}};
 $('exportCsv').onclick=()=>exportTrades(true);$('tradesCsv').onclick=()=>exportTrades(false);$('closedCsv').onclick=exportClosed;$('posCsv').onclick=exportPositions;$('posImportOpen').onclick=()=>{const b=$('posImportBox');b.hidden=!b.hidden;if(!$('piDate').value)$('piDate').value=today();if(!b.hidden)b.scrollIntoView({block:'nearest'})};
 $('piImport').onclick=async()=>{const f=$('piFile').files[0];const txt=f?await readCsvFile(f):$('piPaste').value;if(txt==null)return;if(!txt.trim())return toast('Choose a CSV file or paste the rows');importPositions(txt)};$('fundCsvOut').onclick=exportFunds;$('ledgerCsv').onclick=exportLedger;$('statsCsv').onclick=exportStats;
 $('gdCopy').onclick=driveCopyScript;$('accSend').onclick=accSend;$('accVerify').onclick=accVerify;$('accCode').onkeydown=e=>{if(e.key==='Enter')accVerify()};$('accEmail').onkeydown=e=>{if(e.key==='Enter')accSend()};
