@@ -25,5 +25,5 @@ window.APP_CONFIG = {
   pricesSheetUrl: '',
 
   // Shown on the plans card and paywalls
-  supportEmail: '',
+  supportEmail: 'alphadiary.official@gmail.com',
 };

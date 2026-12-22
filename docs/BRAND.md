@@ -3,6 +3,7 @@
 **Name:** Alpha Diary (always "Diary", the journal, never "Dairy").
 **Play Store title (30 characters max):** Alpha Diary – Trade Journal (27)
 **Main tagline:** Know if you're beating the market.
+**Contact and Play Store email:** alphadiary.official@gmail.com
 
 *Alpha* is the extra return you make over the market. The app's main job is to
 show whether your trades beat Nifty 50, Nifty 500 and the top flexi-cap funds,

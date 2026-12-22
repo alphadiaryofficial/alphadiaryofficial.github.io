@@ -87,9 +87,11 @@ the second repository. Point the domain at the Pages site, put
    Short description (80 characters at most), for example: *Know if you're beating
    the market. Trade journal with real charges vs Nifty.* (see
    `docs/BRAND.md` for more taglines and the full description)
+   - **Contact details → Email**: `alphadiary.official@gmail.com`. Create the
+     Play Console developer account with this address too.
 4. **App content**, which Play requires:
    - **Privacy policy URL**: `https://sahil20888-netizen.github.io/card/privacy.html`
-     (fill in `supportEmail` in `config.js` so the page shows your contact).
+     (it shows the contact email set as `supportEmail` in `config.js`).
    - **App access**: if sign-in is on, give reviewers a test account email and
      tell them they will receive a code. Alternatively, make the account Pro in
      Supabase and say that all features work without signing in.
