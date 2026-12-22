@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Trade journal</title>
-<meta name="description" content="Personal stock trade journal: positions with stop loss and targets, broker-accurate charges, funds, diary, analytics, and portfolio XIRR against Nifty 50, Nifty 500, Nifty Smallcap 250, Parag Parikh Flexi Cap and HDFC Flexi Cap.">
-<meta name="theme-color" content="#4f46e5">
+<title>Alpha Diary · Trade journal</title>
+<meta name="description" content="Alpha Diary: Know if you're beating the market. A stock trade journal: positions with stop loss and targets, broker-accurate charges, funds, diary, analytics, and portfolio XIRR against Nifty 50, Nifty 500, Nifty Smallcap 250, Parag Parikh Flexi Cap and HDFC Flexi Cap.">
+<meta name="theme-color" content="#f6f5fb">
 <script>try{var p=localStorage.getItem('pj.theme')||'system',t=p==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):p;document.documentElement.dataset.theme=t;if(t==='dark')document.querySelector('meta[name=theme-color]').content='#121320'}catch(e){}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
@@ -355,7 +355,7 @@ html[data-theme=dark] .bsteps li::before{background:#7c6cf2}
 <body>
 <div id="loadbar" aria-hidden="true"></div>
 <header id="side">
-  <h1><img class="logo" src="icons/icon-192.png" alt="">Trade journal</h1>
+  <h1><img class="logo" src="icons/icon-192.png" alt="">Alpha Diary</h1>
   <div class="pf"><select id="pfSel" aria-label="Portfolio"></select></div>
   <button id="themeBtn" type="button" aria-label="Switch to dark mode" title="Switch to dark mode"></button>
   <button class="accChip" id="accChip" hidden></button>
@@ -732,7 +732,7 @@ html[data-theme=dark] .bsteps li::before{background:#7c6cf2}
     </div>
     <div id="gdFiles" hidden style="margin-top:12px"></div>
     <div id="gdSetup">
-      <p class="note" style="margin-top:0">Saves a backup to your own Google Drive whenever your data changes: one file per day in a folder called <b>Trade journal backups</b>, kept for 60 days. It uses a small Google Apps Script that you install once in your Google account, so there's no sign-in pop-up and nothing else gets access to your Drive.</p>
+      <p class="note" style="margin-top:0">Saves a backup to your own Google Drive whenever your data changes: one file per day in a folder called <b>Alpha Diary backups</b>, kept for 60 days. It uses a small Google Apps Script that you install once in your Google account, so there's no sign-in pop-up and nothing else gets access to your Drive.</p>
       <ol class="note" style="padding-left:20px;line-height:1.7">
         <li>Tap <b>Copy script</b> below. It includes a private key made just for you.</li>
         <li>Open <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com → New project</a> (on a phone, tick <b>Desktop site</b> in Chrome's ⋮ menu). Delete the sample code and paste.</li>
@@ -1381,8 +1381,8 @@ const countAll=v=>{const ps=v.ports||[{trades:v.trades||[],funds:[],diary:[]}];r
 const plural=(n,one,many)=>`${n} ${n===1?one:many}`;
 const ago=iso=>{const d=Math.floor((Date.now()-new Date(iso))/864e5);return d<=0?'today':d===1?'yesterday':d+' days ago'};
 function backupDownload(){
-  const c=countAll(S),meta={app:'trade-journal',saved:new Date().toISOString(),...c};
-  download(`trade-journal-backup-${today()}.json`,JSON.stringify({...S,backup:meta},null,1),'application/json');
+  const c=countAll(S),meta={app:'alpha-diary',saved:new Date().toISOString(),...c};
+  download(`alpha-diary-backup-${today()}.json`,JSON.stringify({...S,backup:meta},null,1),'application/json');
   localStorage.setItem(BK_LAST,meta.saved);renderBackup();toast(`Backup downloaded: ${c.trades} trades in ${c.ports} portfolio${c.ports>1?'s':''}`)}
 async function backupPick(f){let v;try{v=JSON.parse(await f.text())}catch(e){return toast('That file is not a backup from this app')}backupPreview(v,f.name)}
 function backupPreview(v,fname){
@@ -1442,7 +1442,7 @@ async function driveBackup(manual){
   if(!S.drive||gdBusy)return;if(!isPro()){if(manual)needPro('Google Drive backup');return}if(!manual&&(S.drive.auto===false||!localStorage.getItem('pj.driveDirty')||S.sample))return;
   if(!navigator.onLine){if(manual)toast('You are offline');return}
   gdBusy=true;renderDrive('Backing up…');
-  try{const c=countAll(S),j=await gdCall('save',{day:today()},{...S,backup:{app:'trade-journal',saved:new Date().toISOString(),...c}});
+  try{const c=countAll(S),j=await gdCall('save',{day:today()},{...S,backup:{app:'alpha-diary',saved:new Date().toISOString(),...c}});
     localStorage.removeItem('pj.driveDirty');S.drive.last=j.saved;S.drive.file=j.name;S.drive.folder=j.url||S.drive.folder;S.drive.err='';
     localStorage.setItem(KEY,JSON.stringify(S));if(manual)toast('Backed up to Google Drive')}
   catch(e){S.drive.err=e.message||'Backup failed';localStorage.setItem(KEY,JSON.stringify(S));if(manual)toast('Drive backup failed: '+S.drive.err)}
@@ -1550,7 +1550,7 @@ function askUnlock(err,rec){
       if(i==='rec'||i==='pass')return{sw:i};if(i==='reset')return{reset:1};if(i!==0)return null;
       if(rec){const v=$('vRec').value;if(recNorm(v).length!==32){vErr('A recovery key has 32 letters and numbers');return}return{rec:v}}
       const p=$('vPass').value;if(!p)return;return{pass:p}},err).then(r=>r?.sw?askUnlock('',r.sw==='rec'):r)}
-function showRecovery(rk){const name=CFG.appName||'Trade journal';
+function showRecovery(rk){const name=CFG.appName||'Alpha Diary';
   return vDlg('Save your recovery key',`<p class="note" style="margin-top:0">If you ever forget your passphrase, this key is the only other way to open your cloud copy. Keep it somewhere safe and private: a password manager, on paper, or a photo. It won't be shown again.</p>
     <div class="reckey" id="vKey">${rk}</div><div class="row" style="margin-top:10px"><button class="btn alt sm" data-act="copy">Copy</button><button class="btn alt sm" data-act="dl">Download as a file</button></div>
     <label style="display:flex;gap:8px;align-items:center;margin-top:14px"><input type="checkbox" id="vSaved"> I have saved my recovery key</label>`,[{label:'Done'}],i=>{
@@ -1645,7 +1645,7 @@ async function accPay(plan){
   try{const{data,error}=await sb.functions.invoke('create-order',{body:{plan}});
     if(error){let m=error.message;try{m=(await error.context.json()).error||m}catch(e){}throw new Error(m)}
     await loadScript('https://checkout.razorpay.com/v1/checkout.js');
-    const rz=new Razorpay({key:data.key_id,amount:data.amount,currency:data.currency,order_id:data.order_id,name:CFG.appName||'Trade journal',description:data.label,prefill:{email:ACC.user.email},theme:{color:getComputedStyle(document.documentElement).getPropertyValue('--skyL').trim()||'#4f46e5'},
+    const rz=new Razorpay({key:data.key_id,amount:data.amount,currency:data.currency,order_id:data.order_id,name:CFG.appName||'Alpha Diary',description:data.label,prefill:{email:ACC.user.email},theme:{color:getComputedStyle(document.documentElement).getPropertyValue('--skyL').trim()||'#4f46e5'},
       handler:r=>accVerifyPay(r),modal:{ondismiss:()=>{if(btn)btn.disabled=false}}});
     rz.on('payment.failed',r=>toast('Payment failed: '+(r.error?.description||'try again')));rz.open()}
   catch(e){toast('Could not start the payment: '+e.message);if(btn)btn.disabled=false}}

@@ -50,8 +50,8 @@ jobs:
           if [ -n "$VERSION_NAME" ]; then sed -i "s/^versionName=.*/versionName=$VERSION_NAME/" android/twa.properties; fi
           gradle -p android --no-daemon bundleRelease assembleRelease
           mkdir -p out
-          cp android/app/build/outputs/bundle/release/app-release.aab out/trade-journal-${{ github.run_number }}.aab
-          cp android/app/build/outputs/apk/release/app-release.apk out/trade-journal-${{ github.run_number }}.apk
+          cp android/app/build/outputs/bundle/release/app-release.aab out/alpha-diary-${{ github.run_number }}.aab
+          cp android/app/build/outputs/apk/release/app-release.apk out/alpha-diary-${{ github.run_number }}.apk
           echo "### Android build ${{ github.run_number }}" >> "$GITHUB_STEP_SUMMARY"
           echo "- \`.aab\`: upload this to Google Play Console" >> "$GITHUB_STEP_SUMMARY"
           echo "- \`.apk\`: install this on your own phone to try it" >> "$GITHUB_STEP_SUMMARY"
@@ -61,5 +61,5 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: trade-journal-android-${{ github.run_number }}
+          name: alpha-diary-android-${{ github.run_number }}
           path: out/

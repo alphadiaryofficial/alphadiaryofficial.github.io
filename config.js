@@ -1,9 +1,9 @@
-// Settings for selling the trade journal as a service.
+// Settings for selling Alpha Diary as a service.
 // Leave supabaseUrl empty to run it as a personal app: no sign-in, everything unlocked, data only in this browser.
 // To turn on accounts, cloud sync and payments, follow docs/SELLING-SETUP.md and fill these in.
 // These values are public by design (they are visible in any browser); never put a secret key here.
 window.APP_CONFIG = {
-  appName: 'Trade journal',
+  appName: 'Alpha Diary',
 
   // Supabase → Project Settings → API: "Project URL" and the "anon public" key
   supabaseUrl: '',

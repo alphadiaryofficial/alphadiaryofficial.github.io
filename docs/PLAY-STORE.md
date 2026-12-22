@@ -35,8 +35,8 @@ sent you two files: `upload-key.jks` and `github-secrets.txt`.
 On GitHub, go to **Actions → Android app → Run workflow**. After about 3
 minutes, open the run and download the file under **Artifacts**. It contains:
 
-- `trade-journal-N.aab`: the file you upload to Play.
-- `trade-journal-N.apk`: install this on your own phone to try the app first.
+- `alpha-diary-N.aab`: the file you upload to Play.
+- `alpha-diary-N.apk`: install this on your own phone to try the app first.
   Allow "install unknown apps" when Android asks.
 
 Every run gets a higher version number automatically, which Play requires.
@@ -63,7 +63,7 @@ certificate SHA-256** and add it to `sha256_cert_fingerprints` in that file,
 next to the upload key's fingerprint. Play re-signs the app with its own key,
 and that is the key phones see.
 
-If you later buy your own domain (for example `tradejournal.in`), you can drop
+If you later buy your own domain (for example `alphadiary.in`), you can drop
 the second repository. Point the domain at the Pages site, put
 `assetlinks.json` in `.well-known/` there, and change `webUrl` in
 `android/twa.properties`.
@@ -77,15 +77,16 @@ the second repository. Point the domain at the Pages site, put
      they can publish to everyone. Friends who trade are ideal testers.
    - **Organisation**: needs a registered business and a D-U-N-S number. No
      12-tester rule.
-2. **Create app**: name "Trade journal" (or your brand), app (not game), free.
+2. **Create app**: name "Alpha Diary – Trade Journal", app (not game), free.
    The listing can say the app is free with optional Pro features.
 3. **Store listing**: use the images in `android/store/`:
    - App icon: `icon-512.png`
    - Feature graphic: `feature-graphic.png`
    - Phone screenshots: `phone-*.png`
 
-   Short description (80 characters at most), for example: *Stock trade journal
-   with broker charges, daily M2M and returns vs Nifty.*
+   Short description (80 characters at most), for example: *Know if you're beating
+   the market. Trade journal with real charges vs Nifty.* (see
+   `docs/BRAND.md` for more taglines and the full description)
 4. **App content**, which Play requires:
    - **Privacy policy URL**: `https://sahil20888-netizen.github.io/card/privacy.html`
      (fill in `supportEmail` in `config.js` so the page shows your contact).

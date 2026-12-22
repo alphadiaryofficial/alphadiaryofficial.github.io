@@ -50,7 +50,7 @@ about 2% of each payment and has no monthly fee.
    for example:
    ```html
    <h2>Your sign-in code</h2>
-   <p>Enter this code in the trade journal: <b style="font-size:22px">{{ .Token }}</b></p>
+   <p>Enter this code in Alpha Diary: <b style="font-size:22px">{{ .Token }}</b></p>
    <p>Or <a href="{{ .ConfirmationURL }}">sign in with this link</a>.</p>
    ```
    Do the same in the **Confirm signup** template, because a user's first

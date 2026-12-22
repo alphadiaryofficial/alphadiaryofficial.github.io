@@ -1,4 +1,6 @@
-# Trade journal
+# Alpha Diary
+
+*Know if you're beating the market.* A stock trade journal for Indian investors.
 
 A single-page web app (`index.html`) for journaling Indian stock trades. Open it in a browser, or host it on GitHub Pages. Data stays in the browser; use **Settings → Download full backup** to keep a copy.
 

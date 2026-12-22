@@ -1,5 +1,5 @@
 /**
- * Trade journal → Google Drive backups.
+ * Alpha Diary → Google Drive backups.
  *
  * Install once (the app's Settings → Google Drive auto-backup shows these steps and
  * copies this script with your own key filled in):
@@ -9,11 +9,11 @@
  *   3. Copy the "Web app" URL (ends in /exec) into the app.
  *
  * The app sends a backup whenever your data changes. Each day's backup is one file in the
- * Drive folder "Trade journal backups"; files older than KEEP_DAYS are moved to the bin.
+ * Drive folder "Alpha Diary backups"; files older than KEEP_DAYS are moved to the bin.
  * Only someone with both the web app URL and the key below can save or read backups.
  */
 const KEY = '__KEY__';
-const FOLDER = 'Trade journal backups';
+const FOLDER = 'Alpha Diary backups';
 const KEEP_DAYS = 60;
 
 function doGet(e) { return handle_((e && e.parameter) || {}, null); }
@@ -33,7 +33,7 @@ function handle_(p, body) {
     const files = [], it = folder.getFiles();
     while (it.hasNext()) {
       const f = it.next();
-      if (/^trade-journal-backup-.*\.json$/.test(f.getName()))
+      if (/^(alpha-diary|trade-journal)-backup-.*\.json$/.test(f.getName()))
         files.push({ id: f.getId(), name: f.getName(), size: f.getSize(), updated: f.getLastUpdated().toISOString() });
     }
     files.sort((a, b) => (a.updated < b.updated ? 1 : -1));
@@ -46,7 +46,7 @@ function handle_(p, body) {
   }
   if (action === 'save') {
     const day = /^\d{4}-\d{2}-\d{2}$/.test(p.day || '') ? p.day : Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd');
-    const name = 'trade-journal-backup-' + day + '.json', text = JSON.stringify(body.data);
+    const name = 'alpha-diary-backup-' + day + '.json', text = JSON.stringify(body.data);
     const it = folder.getFilesByName(name);
     if (it.hasNext()) it.next().setContent(text); else folder.createFile(name, text, 'application/json');
     prune_(folder);
@@ -69,7 +69,7 @@ function inFolder_(file, folder) {
 function prune_(folder) {
   const cutoff = new Date(Date.now() - KEEP_DAYS * 864e5), it = folder.getFiles();
   while (it.hasNext()) {
-    const f = it.next(), m = f.getName().match(/^trade-journal-backup-(\d{4}-\d{2}-\d{2})\.json$/);
+    const f = it.next(), m = f.getName().match(/^(?:alpha-diary|trade-journal)-backup-(\d{4}-\d{2}-\d{2})\.json$/);
     if (m && new Date(m[1]) < cutoff) f.setTrashed(true);
   }
 }
