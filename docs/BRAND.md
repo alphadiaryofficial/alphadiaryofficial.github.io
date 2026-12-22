@@ -56,3 +56,11 @@ Hinglish, for Indian social media:
 > • Light and dark mode, backups to a file or Google Drive.
 >
 > Write it down. Trade better.
+
+## Logo
+
+Three rising candlesticks (pink, violet, green); the tallest, green one
+carries a white **α**: your alpha is the highest point. Pale lavender
+background (`#ece7ff`), candles `#ec6fa6`, `#7c6cf2`, `#2fb886`.
+Source files: `icons/` (web), `android/app/src/main/res/mipmap-*` (Android),
+`android/store/icon-512.png` (Play Store).
