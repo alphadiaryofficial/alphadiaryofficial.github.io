@@ -2058,7 +2058,7 @@ function impRender(){const H=HELP[IMP.k],el=$('hBody');$('hTitle').textContent=H
   const B=H.b[IMP.br],multi=Object.keys(H.b).length>1;
   el.innerHTML=`${multi?'<button type="button" class="hback" data-hback>← All brokers</button>':''}
    <div class="bhead"><i style="--bt:var(--p${HB.findIndex(x=>x[0]===IMP.br)%6+1})">${(HB.find(x=>x[0]===IMP.br)||[])[2]||'+'}</i><div><b>${IMP.br==='other'?'From a sheet or another app':'Download it from '+esc(bName(IMP.br))}</b><small>Follow these steps, then choose the file here.</small></div></div>
-   <ol class="bsteps">${B.s.map(x=>`<li><span>${x}</span></li>`).join('')}</ol>${B.n?`<p class="note" style="margin:4px 0 12px">${B.n}</p>`:''}
+   <ol class="bsteps">${B.s.map(x=>`<li><span>${IMP.k==='pos'||IMP.k==='daily'?x.replace('Choose CSV files','Choose CSV file'):x}</span></li>`).join('')}</ol>${B.n?`<p class="note" style="margin:4px 0 12px">${B.n}</p>`:''}
    <div class="row" style="justify-content:space-between;margin-top:6px">${multi?'<button type="button" class="btn alt" data-hback>Back</button>':'<span></span>'}<span class="row">${B.paste?'<button type="button" class="btn alt" id="hPaste">Paste rows instead</button>':''}<button type="button" class="btn" id="hChoose">Choose CSV file${IMP.k==='pos'||IMP.k==='daily'?'':'s'}</button></span></div>
    <details class="hmore"><summary>What the file needs, and tips</summary><div class="hbox">${H.need}<code class="hcols">${esc(H.cols)}</code>Column names are matched loosely, in any order. Title lines above the table are fine. Amounts can have ₹ and commas; dates can be 21-12-2026, 2026-12-21 or 21 Dec 2026.
    <div class="row" style="margin-top:10px"><button type="button" class="btn alt sm" id="hSample">Download a sample file</button></div></div>
