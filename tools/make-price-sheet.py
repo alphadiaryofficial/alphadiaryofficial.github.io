@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Build live-prices-sheet.xlsx: a Google Sheets template using GOOGLEFINANCE.
-Upload to Google Drive, save as Google Sheets, then publish the Prices tab as CSV."""
+Upload to Google Drive, save as Google Sheets, then share it (anyone with the link can view).
+
+Rows: market indices, the Nifty 500, every other NSE-listed stock (tools/equity-list.csv,
+NSE's EQUITY_L.csv) and every NSE ETF (tools/etf-list.csv, NSE's eq_etfseclist.csv).
+Refresh both lists with: python3 tools/update-nse-symbols.py"""
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.formatting.rule import CellIsRule, FormulaRule
@@ -21,9 +25,22 @@ INDICES = [  # (symbol, Google Finance exchange, display name)
 import csv, os
 with open(os.path.join(os.path.dirname(__file__), "nifty500.csv"), newline="") as f:
     N500 = [(r["Symbol"].strip(), r["Company Name"].strip()) for r in csv.DictReader(f) if r.get("Symbol")]
-STOCKS = [s for s, _ in N500]
-NAMES = dict(N500)
-STOCK_ROWS = len(STOCKS) + 300  # room to add more symbols below
+def _rows(name):
+    with open(os.path.join(os.path.dirname(__file__), name), newline="", encoding="utf-8-sig") as f:
+        return [{k.strip(): (v or "").strip() for k, v in r.items() if k} for r in csv.DictReader(f)]
+def etf_name(r):
+    u, n = " ".join(r.get("Underlying Asset", "").split()), r.get("SecurityName", "")
+    u = u.split(" - ")[0].split("- ")[0].strip()[:48]
+    return u if "ETF" in u.upper() or "BEES" in u.upper() else f"ETF: {u or n}"
+ALL_EQ = {r["SYMBOL"]: " ".join(r["NAME OF COMPANY"].split()) for r in _rows("equity-list.csv") if r.get("SYMBOL")}
+ETFS = {r["Symbol"]: etf_name(r) for r in _rows("etf-list.csv") if r.get("Symbol")}
+NAMES = {**ALL_EQ, **dict(N500)}
+# Nifty 500 first (Google fills the top rows first), then the other stocks, then ETFs
+N500_SYMS = [s for s, _ in N500]
+STOCKS = N500_SYMS + sorted(set(ALL_EQ) - set(N500_SYMS) - set(ETFS))
+NAMES.update(ETFS)
+STOCKS += sorted(set(ETFS) - set(STOCKS))
+STOCK_ROWS = len(STOCKS) + 100  # room to add more symbols below
 INDIGO, IDX_FILL, ALT_FILL = "4F46E5", "EEF0FF", "F6F7FC"
 
 wb = Workbook(); ws = wb.active; ws.title = "Prices"
@@ -40,8 +57,8 @@ for r, (sym, ex, name) in enumerate(rows, start=2):
     ws.cell(r, 1, sym); ws.cell(r, 2, ex)
     tk = f'IF(B{r}="","NSE",B{r})&":"&TRIM(A{r})'
     ws.cell(r, 3, f'=IF(A{r}="","",IFERROR(GOOGLEFINANCE({tk},"price"),""))').number_format = '#,##0.00'
-    ws.cell(r, 4, f'=IF(OR(C{r}="",E{r}=""),"",IFERROR(C{r}/E{r}-1,""))').number_format = '+0.00%;-0.00%;0.00%'
-    ws.cell(r, 5, f'=IF(C{r}="","",IFERROR(GOOGLEFINANCE({tk},"closeyest"),""))').number_format = '#,##0.00'
+    ws.cell(r, 4, f'=IF(C{r}="","",IFERROR(GOOGLEFINANCE({tk},"changepct")/100,""))').number_format = '+0.00%;-0.00%;0.00%'
+    ws.cell(r, 5, f'=IF(OR(C{r}="",D{r}=""),"",C{r}/(1+D{r}))').number_format = '#,##0.00'
     ws.cell(r, 6, name if name else f'=IF(C{r}="","",IFERROR(GOOGLEFINANCE({tk},"name"),""))')
     ws.cell(r, 7, f'=IF(A{r}="","",IF(C{r}="","Check symbol","OK"))')
     is_idx = bool(ex and ex.startswith('INDEX'))
@@ -69,20 +86,21 @@ lines = [("Live price sheet for your trade journal",1),("",0),
 ("Set up (one time)",2),
 ("1. Upload this file to Google Drive, open it, then File → Save as Google Sheets. Prices appear within a minute.",0),
 ("2. The shaded rows at the top are market indices (Exchange INDEXNSE or INDEXBOM). Keep the ones you want; delete any that show 'Check symbol' (Google Finance doesn't carry every index).",0),
-("3. All Nifty 500 stocks are already listed. To add any other stock, type its NSE symbol in column A of an empty row below (e.g. IRFC). Columns C–G fill in by themselves.",0),
+("3. Every NSE-listed stock and ETF is already listed: Nifty 500 first, then the other stocks A–Z, then ETFs A–Z. To add a new listing, type its NSE symbol in column A of an empty row at the bottom. Columns C–G fill in by themselves.",0),
+("   With about 3,000 rows, the sheet can take a few minutes to fill after opening, and a few rows may briefly show 'Check symbol' while Google catches up.",0),
 ("4. Leave Exchange as NSE. For a BSE-only stock, choose BOM and type its BSE code (e.g. 500325) as the symbol.",0),
 ("5. Any row showing 'Check symbol' has a ticker Google Finance doesn't recognise: check the symbol on nseindia.com.",0),
 ("",0),
 ("Connect it to the app",2),
-("6. File → Share → Publish to web. Under Link, choose the 'Prices' tab and 'Comma-separated values (.csv)', then click Publish.",0),
-("7. Copy the link it gives you (it ends in output=csv) and paste it in the app under Settings → Live prices (or put it in config.js as pricesSheetUrl so every device and every user gets it automatically).",0),
-("8. The published copy refreshes about every 5 minutes. Google Finance prices can be up to 20 minutes delayed.",0),
+("6. Share → General access → Anyone with the link (Viewer) → Copy link. (File → Share → Publish to web with the Prices tab as CSV also works.)",0),
+("7. Paste the link in the app under Settings → Live prices (or put it in config.js as pricesSheetUrl so every device and every user gets it automatically).",0),
+("8. The app reads the sheet when it opens and every 5 minutes. Google Finance prices can be up to 20 minutes delayed.",0),
 ("",0),
 ("Rules so the app can read it",2),
 ("• Keep the header row as it is: the app looks for the Symbol, Exchange, Price, Change % and Name columns by name.",0),
 ("• Rows whose Exchange starts with INDEX show on the app's Dashboard as 'Markets today'. Add more indices the same way, e.g. NIFTY_AUTO with INDEXNSE.",0),
-("• Add rows anywhere below. 300 empty rows below the Nifty 500 already have formulas; to add more, copy the last row down.",0),
-("• Publish only the Prices tab. Anyone with the link can see these tickers and prices, nothing else from your Drive.",0)]
+("• Add rows at the bottom. 100 empty rows there already have formulas; to add more, copy the last row down.",0),
+("• Anyone with the link can see this sheet's tickers and prices, nothing else from your Drive.",0)]
 for i, (t, s) in enumerate(lines, 1):
     c = g.cell(i, 1, t); c.alignment = Alignment(wrap_text=True, vertical="top")
     if s == 1: c.font = Font(bold=True, size=16, color=INDIGO)
