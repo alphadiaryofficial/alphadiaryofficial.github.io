@@ -718,13 +718,6 @@ html[data-theme=dark] .bsteps li::before{background:#7c6cf2}
       <label class="btn alt" style="display:inline-flex;align-items:center;color:var(--ink);cursor:pointer">Restore from backup…<input type="file" id="importJson" accept=".json,application/json" hidden></label>
       <button class="btn alt" id="bkUndo" hidden>Undo last restore</button>
     </div>
-    <div id="bkPreview" hidden style="margin-top:16px;border-top:1px solid var(--line);padding-top:14px">
-      <h3 style="margin-top:0">Restore this backup?</h3>
-      <div id="bkInfo"></div>
-      <label class="row" style="color:var(--ink);gap:8px;margin-top:10px;flex-wrap:nowrap;align-items:flex-start"><input type="radio" name="bkMode" value="replace" checked style="width:auto;min-height:0;margin-top:4px"> <span><b>Replace everything</b> in this browser with the backup</span></label>
-      <label class="row" style="color:var(--ink);gap:8px;margin-top:6px;flex-wrap:nowrap;align-items:flex-start"><input type="radio" name="bkMode" value="add" style="width:auto;min-height:0;margin-top:4px"> <span><b>Add its portfolios</b> next to the ones you have now (marked "restored")</span></label>
-      <p class="note">Your current data is kept as a safety copy, so you can undo the restore afterwards.</p>
-      <div class="row"><button class="btn" id="bkGo">Restore</button><button class="btn alt" id="bkCancel">Cancel</button></div>
     </div>
   </div>
   <div class="card" style="margin-top:16px">
@@ -1394,20 +1387,38 @@ function backupDownload(){
 async function backupPick(f){let v;try{v=JSON.parse(await f.text())}catch(e){return toast('That file is not a backup from this app')}backupPreview(v,f.name)}
 function backupPreview(v,fname){
   if(!v||(!Array.isArray(v.ports)&&!Array.isArray(v.trades)))return toast('That file is not a backup from this app');
-  const c=countAll(v),when=v.backup?.saved;BK=v;
-  $('bkInfo').innerHTML=`<p style="margin:0"><b>${esc(fname)}</b>${when?` · saved ${esc(fmtD(when.slice(0,10)))} (${ago(when)})`:''}</p>
-    <p class="note">${c.ports} portfolio${c.ports>1?'s':''} (${c.names.map(esc).join(', ')}) · ${plural(c.trades,'trade','trades')} · ${plural(c.funds,'deposit/withdrawal','deposits/withdrawals')} · ${plural(c.diary,'diary entry','diary entries')}${v.sample?' · <b>this is the sample data</b>':''}</p>
-    <p class="note">You have now: ${(x=>`${plural(x.ports,'portfolio','portfolios')} · ${plural(x.trades,'trade','trades')} · ${plural(x.funds,'deposit/withdrawal','deposits/withdrawals')} · ${plural(x.diary,'diary entry','diary entries')}`)(countAll(S))}${S.sample?' (sample data)':''}.</p>`;
-  $('bkPreview').hidden=false;$('bkPreview').scrollIntoView({block:'nearest'})}
+  BK=v;IMP.k='backup';IMP.br='other';IMP.res={kind:'backup',fname,mode:'replace'};impRender();if(!$('helpDlg').open)$('helpDlg').showModal()}
+// What one portfolio holds: counts, date range, net deposits, open positions
+function portInfo(p){const tr=p.trades||[],fu=p.funds||[],ds=tr.map(t=>t.date).sort(),q={};for(const t of tr)q[t.sym]=(q[t.sym]||0)+(t.side==='SELL'?-1:1)*(+t.qty||0);
+  return{name:p.name||'Main',trades:tr.length,first:ds[0],last:ds[ds.length-1],funds:fu.length,net:fu.reduce((a,f)=>a+(f.type==='wd'?-1:1)*(+f.amt||0),0),open:Object.values(q).filter(x=>x>1e-6).length,diary:(p.diary||[]).length}}
+function backupPreviewRender(){const v=BK,o=IMP.res,c=countAll(v),when=v.backup?.saved,ps=(v.ports||[{name:'Main',trades:v.trades||[],funds:[],diary:[]}]).map(portInfo);
+  const curPs=S.sample?[]:S.ports;
+  // On replace: what you have now that the backup doesn't
+  let lostT=0,lostF=0;const goneP=[];if(o.mode==='replace')for(const cp of curPs){const bp=(v.ports||[]).find(x=>x.id===cp.id)||(v.ports||[]).find(x=>x.name===cp.name)||(!v.ports&&{trades:v.trades||[],funds:[]});
+    if(!bp){goneP.push(cp.name);lostT+=cp.trades.length;lostF+=cp.funds.length;continue}
+    const have=new Map();for(const t of bp.trades||[]){const k=tKey(t);have.set(k,(have.get(k)||0)+1)}for(const t of cp.trades){const k=tKey(t),n=have.get(k)||0;if(n)have.set(k,n-1);else lostT++}
+    const fh=new Map();for(const f of bp.funds||[]){const k=fKey(f);fh.set(k,(fh.get(k)||0)+1)}for(const f of cp.funds){const k=fKey(f),n=fh.get(k)||0;if(n)fh.set(k,n-1);else lostF++}}
+  const newest=curPs.flatMap(p=>p.trades.map(t=>t.date)).sort().pop(),bNewest=ps.map(x=>x.last).filter(Boolean).sort().pop(),older=o.mode==='replace'&&newest&&bNewest&&bNewest<newest;
+  $('hBody').innerHTML=`<div class="pvsum"><b>${esc(o.fname)}</b>${when?`<br><small>Saved ${esc(fmtD(when.slice(0,10)))} (${ago(when)})${v.backup?.app?'':''}</small>`:''}<br>${plural(c.ports,'portfolio','portfolios')} · ${plural(c.trades,'trade','trades')} · ${plural(c.funds,'deposit/withdrawal','deposits/withdrawals')} · ${plural(c.diary,'diary entry','diary entries')}${v.sample?'<br><b>This is the sample data.</b>':''}</div>
+   <div class="pvlist">${ps.map(x=>`<div><span class="pill appd">${x.open} open</span><b>${esc(x.name)}</b><em>${plural(x.trades,'trade','trades')}</em><small>${x.first?`${esc(fmtD(x.first))} to ${esc(fmtD(x.last))} · `:''}net deposits ${inr(x.net)}${x.diary?` · ${plural(x.diary,'diary entry','diary entries')}`:''}</small></div>`).join('')}</div>
+   <ul class="pvnotes"><li>You have now: ${(x=>`${plural(x.ports,'portfolio','portfolios')} · ${plural(x.trades,'trade','trades')} · ${plural(x.funds,'deposit/withdrawal','deposits/withdrawals')}`)(countAll(S))}${S.sample?' (sample data, which will be replaced)':''}.</li>
+    ${o.mode==='replace'&&(lostT||lostF||goneP.length)?`<li class="warn"><b>Not in this backup, and gone after restoring:</b> ${[lostT?plural(lostT,'trade','trades'):'',lostF?plural(lostF,'deposit/withdrawal','deposits/withdrawals'):'',goneP.length?`the portfolio${goneP.length>1?'s':''} ${goneP.map(esc).join(', ')}`:''].filter(Boolean).join(', ')} you have now.</li>`:''}
+    ${older?`<li class="warn">This backup is older than your data: its latest trade is ${esc(fmtD(bNewest))}, yours is ${esc(fmtD(newest))}.</li>`:''}
+    ${o.mode==='replace'&&!S.sample&&!lostT&&!lostF&&!goneP.length&&c.trades?'<li>Everything you have now is also in this backup.</li>':''}
+    <li>Your current data is kept as a safety copy, so you can undo the restore from Settings.</li></ul>
+   <div class="hbox" style="margin:0 0 12px"><h4>How to restore</h4>
+    <label class="row" style="color:var(--ink);gap:8px;flex-wrap:nowrap;align-items:flex-start"><input type="radio" name="hbMode" value="replace" ${o.mode==='replace'?'checked':''} style="width:auto;min-height:0;margin-top:4px"> <span><b>Replace everything</b> in this browser with the backup</span></label>
+    <label class="row" style="color:var(--ink);gap:8px;flex-wrap:nowrap;align-items:flex-start;margin-top:6px"><input type="radio" name="hbMode" value="add" ${o.mode==='add'?'checked':''} style="width:auto;min-height:0;margin-top:4px"> <span><b>Add its portfolios</b> next to the ones you have now (marked "restored")</span></label></div>
+   <div class="row" style="justify-content:space-between"><button type="button" class="btn alt" id="hbCancel">Cancel</button><button type="button" class="btn" id="hDo">${o.mode==='add'&&!S.sample?`Add ${plural(c.ports,'portfolio','portfolios')}`:'Restore backup'}</button></div>`}
 function keepUndo(why){try{localStorage.setItem(BK_UNDO,JSON.stringify({why,at:new Date().toISOString(),state:S}))}catch(e){toast('Not enough space for a safety copy: download a backup first')}}
 function backupRestore(){
-  if(!BK)return;const v=JSON.parse(JSON.stringify(BK)),mode=document.querySelector('[name=bkMode]:checked').value;delete v.backup;
+  if(!BK)return;const v=JSON.parse(JSON.stringify(BK)),mode=IMP.res?.mode||'replace';delete v.backup;if($('helpDlg').open)$('helpDlg').close();IMP.res=null;
   keepUndo('restore');
   if(mode==='replace'||S.sample){const cur=S.ports?.length,drive=S.drive;load(v);if(drive)S.drive=drive;else delete S.drive;save();toast(`Backup restored: ${countAll(S).trades} trades`+(mode==='add'&&cur?' (your sample data was replaced)':''))}
   else{const keep=S;load(v);const add=S.ports;S=keep;const names=new Set(S.ports.map(p=>p.name));
     for(const p of add){let n=p.name+' (restored)',k=2;while(names.has(n))n=`${p.name} (restored ${k++})`;names.add(n);S.ports.push({...p,id:'p'+uid(),name:n})}
     save();toast(`Added ${add.length} portfolio${add.length>1?'s':''} from the backup`)}
-  BK=null;$('bkPreview').hidden=true;DL=null;resetForm();render();refreshNavs(false)}
+  BK=null;DL=null;resetForm();render();refreshNavs(false)}
 function backupUndo(){
   let u;try{u=JSON.parse(localStorage.getItem(BK_UNDO))}catch(e){}if(!u)return;
   ask(`Go back to your data from before the ${u.why==='delete'?'delete':'restore'} (${ago(u.at)})?`).then(ok=>{if(!ok)return;load(u.state);save();localStorage.removeItem(BK_UNDO);DL=null;resetForm();render();toast('Previous data is back')})}
@@ -1450,7 +1461,7 @@ async function driveList(){
   const box=$('gdFiles');box.hidden=false;box.innerHTML='<p class="note">Loading your Drive backups…</p>';
   try{const j=await gdCall('list');box.innerHTML=j.files.length?`<div class="scroll"><table><thead><tr><th class="l">Backup</th><th>Saved</th><th>Size</th><th></th></tr></thead><tbody>${j.files.slice(0,30).map(f=>`<tr><td class="l">${esc(f.name.replace('trade-journal-backup-','').replace('.json',''))}</td><td>${esc(ago(f.updated))}</td><td>${(f.size/1024).toFixed(0)} KB</td><td><button class="btn alt sm" data-gdget="${esc(f.id)}" data-name="${esc(f.name)}">Restore…</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="note">No backups in Drive yet.</p>'}
   catch(e){box.innerHTML=`<p class="down">${esc(e.message)}</p>`}}
-async function driveGet(id,name){toast('Loading backup from Drive…');try{const j=await gdCall('get',{id});$('gdFiles').hidden=true;backupPreview(j.data,name+' (Google Drive)');toast('Loaded: check it below, then tap Restore')}catch(e){toast('Could not load it: '+e.message)}}
+async function driveGet(id,name){toast('Loading backup from Drive…');try{const j=await gdCall('get',{id});$('gdFiles').hidden=true;backupPreview(j.data,name+' (Google Drive)');toast('Loaded: check it, then tap Restore')}catch(e){toast('Could not load it: '+e.message)}}
 function renderDrive(busy){
   const d=S.drive;$('gdOn').hidden=!d;$('gdSetup').hidden=!!d;if(!d){$('gdStatus').textContent='Not set up.';$('gdFiles').hidden=true;return}
   $('gdAuto').checked=d.auto!==false;$('gdFolder').hidden=!d.folder;if(d.folder)$('gdFolder').href=d.folder;
@@ -2068,12 +2079,13 @@ const HELP={
   b:{other:{s:['In Google Sheets, select your daily table including the header row.','Use <b>File → Download → Comma-separated values (.csv)</b>.',PICK+', or tap <b>Paste rows instead</b>.'],paste:1}}}};
 const IMP={k:'trades',br:null,res:null};
 const bName=id=>(HB.find(x=>x[0]===id)||[])[1]||id;
+HELP.backup={t:'Restore this backup?',i:'',b:{other:{s:[]}}};
 function openImp(k,br){IMP.k=k;IMP.br=br||null;IMP.res=null;const H=HELP[k];if(!br&&Object.keys(H.b).length===1)IMP.br=Object.keys(H.b)[0];impRender();if(!$('helpDlg').open)$('helpDlg').showModal()}
 const openHelp=openImp;
 function impRender(){const H=HELP[IMP.k],el=$('hBody');$('hTitle').textContent=H.t;
   if(!IMP.br){const list=HB.filter(([id])=>H.b[id]),mine=P().broker;
     el.innerHTML=`<p class="note" style="margin:6px 0 14px">${H.i}</p><div class="btiles">${list.map(([id,n,l],i)=>`<button type="button" class="btile${id===mine?' mine':''}" data-hb="${id}" style="--bt:var(--p${i%6+1})"><i>${l}</i><span>${n}</span>${id===mine?'<small>Your broker</small>':''}</button>`).join('')}</div>`;return}
-  if(IMP.res)return IMP.res.kind==='funds'?fundsPreviewRender():IMP.res.kind==='pos'?posPreviewRender():IMP.res.kind==='daily'?dailyPreviewRender():impPreviewRender();
+  if(IMP.res)return IMP.res.kind==='backup'?backupPreviewRender():IMP.res.kind==='funds'?fundsPreviewRender():IMP.res.kind==='pos'?posPreviewRender():IMP.res.kind==='daily'?dailyPreviewRender():impPreviewRender();
   const B=H.b[IMP.br],multi=Object.keys(H.b).length>1;
   el.innerHTML=`${multi?'<button type="button" class="hback" data-hback>← All brokers</button>':''}
    <div class="bhead"><i style="--bt:var(--p${HB.findIndex(x=>x[0]===IMP.br)%6+1})">${(HB.find(x=>x[0]===IMP.br)||[])[2]||'+'}</i><div><b>${IMP.br==='other'?'From a sheet or another app':'Download it from '+esc(bName(IMP.br))}</b><small>Follow these steps, then choose the file here.</small></div></div>
@@ -2148,13 +2160,14 @@ async function impFiles(files){const k=IMP.k,texts=[];for(const f of files){cons
   else if(k==='daily')importDaily(texts[0][1])}
 $('hBody').addEventListener('click',e=>{const t=e.target;
   const tile=t.closest('[data-hb]');if(tile){IMP.br=tile.dataset.hb;return impRender()}
+  if(t.id==='hbCancel'){BK=null;IMP.res=null;return $('helpDlg').close()}
   if(t.closest('[data-hback]')){if(IMP.res)IMP.res=null;else IMP.br=null;return impRender()}
   if(t.id==='hChoose'){const i=$('hFiles');i.multiple=IMP.k==='trades'||IMP.k==='funds';i.value='';return i.click()}
   if(t.id==='hPaste'){const box={trades:'trades',funds:'funds',pos:'pos'}[IMP.k];if(box)return openImport(box);$('helpDlg').close();show('daily');$('dlImportBox').hidden=false;return}
   if(t.id==='hSample')return download(`sample-${IMP.k==='pos'?'positions':IMP.k}.csv`,HELP[IMP.k].sample,'text/csv');
-  if(t.id==='hDo')return IMP.res.kind==='funds'?fundsCommit():IMP.res.kind==='pos'?posCommit():IMP.res.kind==='daily'?dailyCommit():impCommit()});
+  if(t.id==='hDo')return IMP.res.kind==='backup'?backupRestore():IMP.res.kind==='funds'?fundsCommit():IMP.res.kind==='pos'?posCommit():IMP.res.kind==='daily'?dailyCommit():impCommit()});
 $('hBody').addEventListener('change',e=>{const t=e.target;if(t.id==='hReplace'){IMP.res.replace=t.checked;impRender()}
-  if(t.name==='hpMode'){IMP.res.opts.mode=t.value;impRender()}if(t.id==='hpDate'){IMP.res.opts.date=t.value||today();impRender()}if(t.id==='hpDep'){IMP.res.opts.deposit=t.checked;impRender()}if(t.id==='hdOver'){IMP.res.opts.over=t.checked;impRender()}});
+  if(t.name==='hpMode'){IMP.res.opts.mode=t.value;impRender()}if(t.id==='hpDate'){IMP.res.opts.date=t.value||today();impRender()}if(t.id==='hpDep'){IMP.res.opts.deposit=t.checked;impRender()}if(t.id==='hdOver'){IMP.res.opts.over=t.checked;impRender()}if(t.name==='hbMode'){IMP.res.mode=t.value;impRender()}});
 $('hFiles').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length)impFiles(f)};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-help]');if(b){e.preventDefault();e.stopPropagation();openImp(b.dataset.help)}},true);
 $('hClose').onclick=()=>$('helpDlg').close();$('helpDlg').addEventListener('click',e=>{if(e.target===$('helpDlg'))$('helpDlg').close()});
@@ -2353,7 +2366,7 @@ $('gdOff').onclick=async()=>{if(await ask('Stop backing up to Google Drive? Back
 $('gdFiles').addEventListener('click',e=>{const b=e.target.closest('[data-gdget]');if(b)driveGet(b.dataset.gdget,b.dataset.name)});
 addEventListener('online',()=>driveBackup(false));document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){clearTimeout(gdTimer);driveBackup(false)}});
 setTimeout(()=>driveBackup(false),3000);
-$('exportJson').onclick=backupDownload;$('importJson').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)backupPick(f)};$('bkGo').onclick=backupRestore;$('bkCancel').onclick=()=>{BK=null;$('bkPreview').hidden=true};$('bkUndo').onclick=backupUndo;
+$('exportJson').onclick=backupDownload;$('importJson').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)backupPick(f)};$('bkUndo').onclick=backupUndo;
 $('wipe').onclick=async()=>{if(await ask('Delete all portfolios, trades, funds, diary and prices from this browser? A safety copy is kept so you can undo this from Backup & restore.')){keepUndo('delete');S.ports=[newPort('Main','main')];S.cur='main';S.prices={};S.sample=false;save();render();toast('All data deleted')}};
 new ResizeObserver(()=>{if(!C)return;if($('dash').classList.contains('on'))drawChart();if($('stats').classList.contains('on'))drawTradeBars(C.closed.filter(c=>c.cost>0));if($('daily').classList.contains('on'))drawDaily()}).observe(document.body);
 
