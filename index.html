@@ -1226,34 +1226,38 @@ function exportLedger(){
   let bal=0;const rows=ev.map(e=>{bal+=e.amt;return[e.d,e.kind,e.what,e.amt>0?e.amt:null,e.amt<0?-e.amt:null,e.chg??null,bal]});
   download(fileName('cash-ledger'),toCsv(['Date','Type','Details','Money in','Money out','Of which charges','Cash balance'],rows),'text/csv');toast(`Downloaded ${rows.length} entries · cash now ${cmp(bal)}`)}
 // Holdings file → opening buys at the broker's average price (charges set to 0 so the average matches).
-function importPositions(txt){
-  const rows=fromHeader(parseCSV(txt),[['symbol','instrument','stock','scrip','security','name','company'],['qty','quantity','shares','units']]);if(rows.length<2)return toast('Need a header row and at least one position');
+const posOpts=()=>({mode:document.querySelector('[name=piMode]:checked').value,date:$('piDate').value||today(),setup:$('piSetup').value.trim(),deposit:$('piDeposit').checked});
+function parsePositions(txt,o){
+  const rows=fromHeader(parseCSV(txt),[['symbol','instrument','stock','scrip','security','name','company'],['qty','quantity','shares','units']]);if(rows.length<2)return{err:'Need a header row and at least one position'};
   const h=rows[0].map(x=>x.trim().toLowerCase().replace(/\s+/g,' ')),find=(names,skip)=>{for(const exact of[true,false])for(const n of names){const i=h.findIndex(x=>!x.includes('%')&&!(skip&&skip.test(x))&&(exact?x===n:x.includes(n)));if(i>=0)return i}return -1};
   const ci={sym:find(['symbol','tradingsymbol','trading symbol','instrument','stock','scrip','security','stock name','name','company']),qty:find(['qty','qty.','quantity','net qty','shares','units','available qty','holding qty'],/value|price|avg|cost/),
     avg:find(['avg price','avg. cost','avg cost','average price','average cost','buy avg','buy average','avg. price','avg','cost price','buy price','purchase price']),inv:find(['invested','invested value','buy value','investment','total cost','cost value']),
     ltp:find(['ltp','last price','current price','cmp','market price','close price','last traded price']),since:find(['since','buy date','purchase date','date'],/price/),
     sl:find(['stop loss','sl','stoploss','stop']),tgt:find(['target','tgt']),exch:find(['exchange','exch'])};
-  if(ci.sym<0||ci.qty<0||(ci.avg<0&&ci.inv<0))return toast('Could not find Symbol, Qty and Avg price (or Invested) columns');
+  if(ci.sym<0||ci.qty<0||(ci.avg<0&&ci.inv<0))return{err:'Could not find Symbol, Qty and Avg price (or Invested) columns.'};
   const g=(r,i)=>{if(i<0)return null;const t=String(r[i]??'').trim().replace(/[₹,\s]/g,'').replace(/^\((.*)\)$/,'-$1').replace('−','-');return t===''||!isFinite(+t)?null:+t};
-  const p=P(),mode=document.querySelector('[name=piMode]:checked').value,dflt=$('piDate').value||today(),setup=$('piSetup').value.trim();
-  const held=Object.fromEntries(C.holds.map(x=>[x.sym,x.qty])),seen=new Set(),out=[],prices=[],skipped=[],more=[];
+  const p=P(),held=Object.fromEntries(C.holds.map(x=>[x.sym,x.qty])),seen=new Set(),R={out:[],prices:[],skipped:[],more:[],renamed:new Map(),unknown:new Set()};
   for(const r of rows.slice(1)){
-    let sym=String(r[ci.sym]??'').trim().toUpperCase().replace(/^(NSE|BSE|BOM)[:_ ]/,'').replace(/-(EQ|BE|BZ|SM|ST)$/,'').replace(/\s+/g,'');
-    const q=g(r,ci.qty);if(!sym||sym==='TOTAL'||!q||q<=0){if(sym&&sym!=='TOTAL')skipped.push(sym);continue}
-    const avg=g(r,ci.avg)??(g(r,ci.inv)!=null?g(r,ci.inv)/q:null);if(!(avg>0)){skipped.push(sym);continue}
-    const date=(ci.since>=0&&parseDate(String(r[ci.since]||'')))||dflt,ex=ci.exch>=0?String(r[ci.exch]||'').toUpperCase():'';
-    let qty=q;if(mode==='sync'){const have=(held[sym]||0)-(seen.has(sym)?0:0);qty=+(q-have).toFixed(6);if(qty<0)more.push(`${sym} (app ${+have.toFixed(4)}, file ${q})`);if(qty<=0){seen.add(sym);continue}held[sym]=q}
+    const raw=String(r[ci.sym]??'').trim();if(/^total$/i.test(raw))continue;const tk=toTicker(raw),sym=tk.sym;
+    const q=g(r,ci.qty);if(!sym||!q||q<=0){if(sym)R.skipped.push(sym);continue}
+    const avg=g(r,ci.avg)??(g(r,ci.inv)!=null?g(r,ci.inv)/q:null);if(!(avg>0)){R.skipped.push(sym);continue}
+    if(tk.from&&tk.from.toUpperCase()!==sym)R.renamed.set(tk.from,sym);if(tk.unknown)R.unknown.add(sym);
+    const date=(ci.since>=0&&parseDate(String(r[ci.since]||'')))||o.date,ex=ci.exch>=0?String(r[ci.exch]||'').toUpperCase():'';
+    let qty=q;if(o.mode==='sync'){const have=held[sym]||0;qty=+(q-have).toFixed(6);if(qty<0)R.more.push(`${sym} (app ${+have.toFixed(4)}, file ${q})`);if(qty<=0){seen.add(sym);continue}held[sym]=q}
     seen.add(sym);
     // the file shows today's quantity: undo splits/bonuses after the buy date, which the app applies again
     const off=new Set(p.caOff||[]),F=(CA.by[sym]||[]).filter(a=>a.d>date&&a.d<=today()&&!off.has(sym+'|'+a.d)&&(!a.kind.endsWith('?')||(p.caOn||[]).includes(sym+'|'+a.d))).reduce((f,a)=>f*a.f,1);
-    out.push({id:uid(),date,sym,side:'BUY',qty:+(qty/F).toFixed(6),price:Math.round(avg*F*1e4)/1e4,exch:/BSE|BOM/.test(ex)?'BSE':'NSE',chg:0,sl:nz(g(r,ci.sl)||null),tgt:nz(g(r,ci.tgt)||null),setup,notes:'Imported position'});
-    const l=g(r,ci.ltp);if(l>0)prices.push([sym,l])}
-  if(!out.length)return toast(mode==='sync'?'Nothing missing: the app already holds at least these quantities'+(more.length?'':''):'No valid rows found'+(skipped.length?` (skipped ${skipped.slice(0,5).join(', ')})`:''));
+    R.out.push({id:uid(),date,sym,side:'BUY',qty:+(qty/F).toFixed(6),price:Math.round(avg*F*1e4)/1e4,exch:/BSE|BOM/.test(ex)?'BSE':'NSE',chg:0,sl:nz(g(r,ci.sl)||null),tgt:nz(g(r,ci.tgt)||null),setup:o.setup,notes:'Imported position'});
+    const l=g(r,ci.ltp);if(l>0)R.prices.push([sym,l])}
+  return R}
+// The Import button in the holdings box opens the check screen
+function importPositions(txt){const o=posOpts(),r=parsePositions(txt,o);if(r.err)return toast(r.err+' Tap ? for help.');openImp('pos',IMP.k==='pos'&&IMP.br||'other');impPreview('pos',[txt],o)}
+function commitPositions(res,o){const p=P(),out=res.flatMap(r=>r.out),prices=res.flatMap(r=>r.prices),more=res.flatMap(r=>r.more),skipped=res.flatMap(r=>r.skipped);
   dropSample();p.trades.push(...out);
   for(const[sym,v]of prices)if(!S.prices[sym]||S.prices[sym].src==='manual'||S.prices[sym].d!==today())S.prices[sym]={p:v,d:today(),t:nowTime(),src:'manual'};
-  const cost=out.reduce((a,t)=>a+t.qty*t.price,0);// same in rupees either way
-  if($('piDeposit').checked){const byDate={};for(const t of out)byDate[t.date]=(byDate[t.date]||0)+t.qty*t.price;for(const[d,a]of Object.entries(byDate))p.funds.push({id:uid(),date:d,type:'dep',amt:Math.round(a*100)/100,note:'For imported positions'})}
-  save();$('piPaste').value='';$('piFile').value='';render();
+  const cost=out.reduce((a,t)=>a+t.qty*t.price,0);
+  if(o.deposit){const byDate={};for(const t of out)byDate[t.date]=(byDate[t.date]||0)+t.qty*t.price;for(const[d,a]of Object.entries(byDate))p.funds.push({id:uid(),date:d,type:'dep',amt:Math.round(a*100)/100,note:'For imported positions'})}
+  save();$('piPaste').value='';$('piFile').value='';$('posImportBox').hidden=true;render();
   $('piNote').textContent=(more.length?`The app holds more than the file for ${more.join(', ')}: add those sells yourself. `:'')+(skipped.length?`Skipped ${skipped.join(', ')} (no quantity or price).`:'');
   toast(`Added ${out.length} position${out.length>1?'s':''} worth ${cmp(cost)} at cost`+(prices.length?`, ${prices.length} prices`:''))}
 function renderTrades(){
@@ -1710,20 +1714,21 @@ function parseTrades(txt){
     R.out.push({id:uid(),date,sym,side,qty:q,price:ci.price>=0?num(r[ci.price]):Math.abs(num(r[vi]))/q,exch:/BSE|BOM/.test(ex)?'BSE':'NSE',chg:ch>0?ch:null,sl:nz(num(r[ci.sl])||null),tgt:nz(num(r[ci.tgt])||null),setup:g(r,ci.setup),notes:g(r,ci.notes)})});
   return R}
 // Pasted rows go through the same check-before-saving screen as files
-function importCSV(txt,replace){const R=parseTrades(txt);if(R.err)return toast(R.err+' Tap ? for help.');if(!R.out.length)return toast('No valid rows found');openImp('trades','other');impPreview([R],replace)}
-function importFunds(txt,quiet){
-  const rows=fromHeader(parseCSV(txt),[['date'],['amount','amt','credit','debit','value']]);if(rows.length<2)return toast('Need a header row and at least one row');
+function importCSV(txt,replace){const R=parseTrades(txt);if(R.err)return toast(R.err+' Tap ? for help.');if(!R.out.length)return toast('No valid rows found');openImp('trades','other');impPreview('trades',[R],replace)}
+function parseFunds(txt){
+  const rows=fromHeader(parseCSV(txt),[['date'],['amount','amt','credit','debit','value']]);if(rows.length<2)return{err:'Need a header row and at least one row'};
   const h=rows[0].map(x=>x.trim().toLowerCase()),col=colFinder(h),di=col('date'),ai=col('amount','amt','value'),ti=col('type'),ni=col('description','note','narration','remarks','particulars');
   const cr=col('credit'),dr=col('debit'),led=ai<0&&(cr>=0||dr>=0);
-  if(di<0||(ai<0&&!led))return toast('Could not find Date and Amount (or Debit and Credit) columns. Tap ? for help.');
+  if(di<0||(ai<0&&!led))return{err:'Could not find Date and Amount (or Debit and Credit) columns.'};
   // In a broker ledger, keep only money you added or withdrew: not trade settlements, charges or balances
   const moneyRow=r=>{const t=r.map(c=>String(c)).join(' ');if(/bank receipts?|bank payments?|funds transferred back/i.test(t))return true;return/bank receipt|bank payment|funds? (added|transferred|deposit|withdraw)|pay[- ]?in|pay[- ]?out|withdraw|deposit|added using|upi|neft|imps|rtgs/i.test(t)&&!/opening|closing|balance b\/?f|brokerage|stt|stamp|dp charge|settlement|bill|margin/i.test(t)};
   const out=[];let skipped=0;for(const r of rows.slice(1)){const date=parseDate(r[di]||'');let a=led?num(r[cr])-num(r[dr]):num(r[ai]);if(!date||!a)continue;
     if(led&&!moneyRow(r)){skipped++;continue}
     const t=ti>=0&&!led?(r[ti]||'').toLowerCase():'',wd=/with|debit|out|pay ?out/.test(t)||(!t&&a<0);out.push({id:uid(),date,type:wd?'wd':'dep',amt:Math.abs(a),note:ni>=0?(r[ni]||'').trim():''})}
-  if(!out.length)return toast(led?'No deposits or withdrawals found in this ledger. Tap ? for help.':'No valid rows found');
-  dropSample();P().funds.push(...out);save();render();$('fundCsv').value='';if(quiet)return{n:out.length,skipped:led?skipped:0};toast(`Imported ${out.length} entries`+(led&&skipped?` (left out ${skipped} trade, charge and balance rows)`:''));
-}
+  return{out,skipped,led}}
+// Pasted rows and files both go through the check screen
+function importFunds(txt){const r=parseFunds(txt);if(r.err)return toast(r.err+' Tap ? for help.');if(!r.out.length)return toast(r.led?'No deposits or withdrawals found in this ledger. Tap ? for help.':'No valid rows found');
+  openImp('funds',IMP.k==='funds'&&IMP.br||'other');impPreview('funds',[r])}
 
 // ---------- Google Sheet price sync ----------
 const nowTime=()=>new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
@@ -2054,7 +2059,7 @@ const openHelp=openImp;
 function impRender(){const H=HELP[IMP.k],el=$('hBody');$('hTitle').textContent=H.t;
   if(!IMP.br){const list=HB.filter(([id])=>H.b[id]),mine=P().broker;
     el.innerHTML=`<p class="note" style="margin:6px 0 14px">${H.i}</p><div class="btiles">${list.map(([id,n,l],i)=>`<button type="button" class="btile${id===mine?' mine':''}" data-hb="${id}" style="--bt:var(--p${i%6+1})"><i>${l}</i><span>${n}</span>${id===mine?'<small>Your broker</small>':''}</button>`).join('')}</div>`;return}
-  if(IMP.res)return impPreviewRender();
+  if(IMP.res)return IMP.res.kind==='funds'?fundsPreviewRender():IMP.res.kind==='pos'?posPreviewRender():impPreviewRender();
   const B=H.b[IMP.br],multi=Object.keys(H.b).length>1;
   el.innerHTML=`${multi?'<button type="button" class="hback" data-hback>← All brokers</button>':''}
    <div class="bhead"><i style="--bt:var(--p${HB.findIndex(x=>x[0]===IMP.br)%6+1})">${(HB.find(x=>x[0]===IMP.br)||[])[2]||'+'}</i><div><b>${IMP.br==='other'?'From a sheet or another app':'Download it from '+esc(bName(IMP.br))}</b><small>Follow these steps, then choose the file here.</small></div></div>
@@ -2065,7 +2070,8 @@ function impRender(){const H=HELP[IMP.k],el=$('hBody');$('hTitle').textContent=H
    <div class="hbox"><ul><li><b>Got an Excel file (.xlsx)?</b> Open it in Excel and use Save As → CSV, or in Google Sheets use File → Download → Comma-separated values (.csv).</li><li>Menu names change now and then. If you can't find it, search your broker's help for “${IMP.k==='funds'?'ledger':IMP.k==='pos'?'holdings':'tradebook'}”.</li><li>Files are read on your device; nothing is uploaded.</li></ul></div></details>`}
 // Check before saving: what will be added, what was matched or left out
 const tKey=t=>[t.date,t.sym,t.side,+t.qty,(+t.price).toFixed(2)].join('|');
-function impPreview(results,replace){IMP.k='trades';IMP.br=IMP.br||'other';IMP.res={results,replace:!!replace};impRender();if(!$('helpDlg').open)$('helpDlg').showModal()}
+function impPreview(kind,results,x){if(Array.isArray(kind)){x=results;results=kind;kind='trades'}IMP.k=kind;IMP.br=IMP.br||'other';
+  IMP.res=kind==='pos'?{kind,texts:results,opts:x}:{kind,results,replace:!!x};impRender();if(!$('helpDlg').open)$('helpDlg').showModal()}
 function impPlan(){const{results,replace}=IMP.res,all=results.flatMap(r=>r.out),have=new Map();
   if(!replace)for(const t of P().trades){const k=tKey(t);have.set(k,(have.get(k)||0)+1)}
   const add=[];let dup=0;for(const t of all){const k=tKey(t),n=have.get(k)||0;if(n){have.set(k,n-1);dup++}else add.push(t)}return{add,dup}}
@@ -2082,13 +2088,49 @@ function impPreviewRender(){const{results,replace}=IMP.res,{add,dup}=impPlan(),s
     ${errs.map(r=>`<li class="warn"><b>${esc(r.file||'File')}:</b> ${esc(r.err)}</li>`).join('')}</ul>
    <label class="row" style="color:var(--ink);gap:8px;flex-wrap:nowrap;align-items:flex-start;margin:4px 0 12px"><input type="checkbox" id="hReplace" ${replace?'checked':''} style="width:auto;min-height:0;margin-top:4px"> Replace this portfolio's ${P().trades.length} existing trades</label>
    <div class="row" style="justify-content:space-between"><button type="button" class="btn alt" data-hback>Back</button><button type="button" class="btn" id="hDo" ${add.length?'':'disabled'}>Import ${add.length} ${add.length===1?'trade':'trades'}</button></div>`}
+
+// Funds check screen
+const fKey=f=>[f.date,f.type,(+f.amt).toFixed(2)].join('|');
+function fundsPlan(){const all=IMP.res.results.flatMap(r=>r.out),have=new Map();for(const f of P().funds){const k=fKey(f);have.set(k,(have.get(k)||0)+1)}
+  const add=[];let dup=0;for(const f of all){const k=fKey(f),n=have.get(k)||0;if(n){have.set(k,n-1);dup++}else add.push(f)}return{add,dup}}
+function fundsPreviewRender(){const{results}=IMP.res,{add,dup}=fundsPlan(),dep=add.filter(f=>f.type==='dep'),wd=add.filter(f=>f.type==='wd'),tot=a=>a.reduce((x,f)=>x+f.amt,0),ds=add.map(f=>f.date).sort();
+  const skipped=results.reduce((a,r)=>a+(r.skipped||0),0),errs=results.filter(r=>r.err),rows=[...add].sort((a,b)=>a.date<b.date?-1:1);
+  $('hBody').innerHTML=`<button type="button" class="hback" data-hback>← Back</button>
+   <div class="pvsum"><b>${add.length}</b> ${add.length===1?'entry':'entries'} to add to <b>${esc(P().name)}</b>${add.length?`: ${[dep.length?`${dep.length} ${dep.length===1?'deposit':'deposits'} of ${inr(tot(dep))}`:'',wd.length?`${wd.length} ${wd.length===1?'withdrawal':'withdrawals'} of ${inr(tot(wd))}`:''].filter(Boolean).join(' and ')}, ${ds[0]===ds[ds.length-1]?'on '+esc(fmtD(ds[0])):esc(fmtD(ds[0]))+' to '+esc(fmtD(ds[ds.length-1]))}`:''}.${add.length?`<br><small>Net added: <b>${inr(tot(dep)-tot(wd))}</b></small>`:''}</div>
+   ${add.length?`<div class="pvlist">${rows.slice(0,8).map(f=>`<div><span class="pill ${f.type}">${f.type==='dep'?'Deposit':'Withdrawal'}</span><b>${esc(f.note||(f.type==='dep'?'Funds added':'Funds withdrawn'))}</b><em class="${f.type==='dep'?'up':'down'}">${f.type==='dep'?'+':'−'}${inr(f.amt)}</em><small>${esc(fmtD(f.date))}</small></div>`).join('')}${rows.length>8?`<p class="note" style="margin:6px 0 0">…and ${rows.length-8} more.</p>`:''}</div>`:''}
+   <ul class="pvnotes">${skipped?`<li>${skipped} trade, charge and balance rows from the ledger left out.</li>`:''}${dup?`<li>${dup} already in your funds, left out.</li>`:''}
+    ${errs.map(r=>`<li class="warn"><b>${esc(r.file||'File')}:</b> ${esc(r.err)}</li>`).join('')}</ul>
+   <div class="row" style="justify-content:space-between"><button type="button" class="btn alt" data-hback>Back</button><button type="button" class="btn" id="hDo" ${add.length?'':'disabled'}>Import ${add.length} ${add.length===1?'entry':'entries'}</button></div>`}
+function fundsCommit(){const{add}=fundsPlan();if(!add.length)return;dropSample();P().funds.push(...add);save();render();
+  $('fundCsv').value='';$('fdImpBox').hidden=true;$('helpDlg').close();show('funds');toast(`Imported ${add.length} deposits and withdrawals`)}
+// Holdings check screen: options can be changed here and the list updates
+function posPlan(){const o=IMP.res.opts;return IMP.res.texts.map(t=>parsePositions(t,o)).filter(r=>!r.err)}
+function posPreviewRender(){const o=IMP.res.opts,res=posPlan(),out=res.flatMap(r=>r.out),cost=out.reduce((a,t)=>a+t.qty*t.price,0),prices=res.flatMap(r=>r.prices).length;
+  const ren=new Map(res.flatMap(r=>[...r.renamed])),unk=[...new Set(res.flatMap(r=>[...r.unknown]))],skipped=res.flatMap(r=>r.skipped),more=res.flatMap(r=>r.more);
+  $('hBody').innerHTML=`<button type="button" class="hback" data-hback>← Back</button>
+   <div class="pvsum"><b>${out.length}</b> ${out.length===1?'position':'positions'} to add to <b>${esc(P().name)}</b>${out.length?`, worth <b>${inr(cost)}</b> at cost`:''}.${o.deposit&&out.length?`<br><small>Plus a deposit of ${inr(cost)} so your cash doesn't go down.</small>`:''}</div>
+   ${out.length?`<div class="pvlist">${out.slice(0,8).map(t=>`<div><span class="pill BUY">BUY</span><b>${esc(t.sym)}</b><em>${+t.qty} × ${inr(t.price,2)}</em><small>Bought ${esc(fmtD(t.date))}</small></div>`).join('')}${out.length>8?`<p class="note" style="margin:6px 0 0">…and ${out.length-8} more.</p>`:''}</div>`:''}
+   <ul class="pvnotes">${ren.size?`<li><b>Matched to tickers:</b> ${[...ren].slice(0,6).map(([a,b])=>`${esc(a)} → ${esc(b)}`).join(', ')}${ren.size>6?` and ${ren.size-6} more`:''}.</li>`:''}
+    ${unk.length?`<li class="warn"><b>Not found in the NSE list:</b> ${unk.slice(0,8).map(esc).join(', ')}${unk.length>8?'…':''}. They'll be added as written; you can edit them later.</li>`:''}
+    ${prices?`<li>The file's latest price is used for ${prices} ${prices===1?'stock':'stocks'}.</li>`:''}
+    ${skipped.length?`<li class="warn">Skipped ${skipped.slice(0,8).map(esc).join(', ')}${skipped.length>8?'…':''} (no quantity or price).</li>`:''}
+    ${more.length?`<li class="warn">The app already holds more than the file for ${more.map(esc).join(', ')}: add those sells yourself.</li>`:''}
+    ${o.mode==='sync'&&!out.length?'<li>Nothing missing: the app already holds at least these quantities.</li>':''}</ul>
+   <div class="hbox" style="margin:0 0 12px"><h4>Options</h4>
+    <label class="row" style="color:var(--ink);gap:8px;flex-wrap:nowrap;align-items:flex-start"><input type="radio" name="hpMode" value="add" ${o.mode!=='sync'?'checked':''} style="width:auto;min-height:0;margin-top:4px"> Add every row as a new buy</label>
+    <label class="row" style="color:var(--ink);gap:8px;flex-wrap:nowrap;align-items:flex-start;margin-top:6px"><input type="radio" name="hpMode" value="sync" ${o.mode==='sync'?'checked':''} style="width:auto;min-height:0;margin-top:4px"> Only add what's missing (where the file holds more than the app)</label>
+    <label style="margin-top:10px">Buy date for rows without one<input type="date" id="hpDate" value="${esc(o.date)}"></label>
+    <label class="row" style="color:var(--ink);gap:8px;flex-wrap:nowrap;align-items:flex-start;margin-top:10px"><input type="checkbox" id="hpDep" ${o.deposit?'checked':''} style="width:auto;min-height:0;margin-top:4px"> Also add a deposit for their cost, so your cash doesn't go down</label></div>
+   <div class="row" style="justify-content:space-between"><button type="button" class="btn alt" data-hback>Back</button><button type="button" class="btn" id="hDo" ${out.length?'':'disabled'}>Import ${out.length} ${out.length===1?'position':'positions'}</button></div>`}
+function posCommit(){const res=posPlan();if(!res.some(r=>r.out.length))return;commitPositions(res,IMP.res.opts);$('helpDlg').close();show('pos')}
 function impCommit(){const{add}=impPlan();if(!add.length)return;dropSample();if(IMP.res.replace)P().trades=[];P().trades.push(...add);save();render();
   $('csvIn').value='';$('trImpBox').hidden=true;$('helpDlg').close();show('trades');toast(`Imported ${add.length} trades into ${P().name}`)}
 async function impFiles(files){const k=IMP.k,texts=[];for(const f of files){const t=await readCsvFile(f);if(t!=null)texts.push([f.name,t])}if(!texts.length)return;
   if(k==='trades'){const res=texts.map(([n,t])=>Object.assign(parseTrades(t),{file:n}));if(!res.some(r=>r.out?.length))return toast((res.find(r=>r.err)?.err||'No trades found in the file')+' Open “What the file needs” for help.');
-    res.forEach(r=>{if(!r.out)Object.assign(r,{out:[],bad:[],fo:0,notDone:0,renamed:new Map(),unknown:new Set()})});impPreview(res,false)}
-  else if(k==='funds'){let n=0,sk=0;for(const[,t]of texts){const r=importFunds(t,true);if(r){n+=r.n;sk+=r.skipped}}if(n){$('helpDlg').close();show('funds');toast(`Imported ${n} deposits and withdrawals`+(sk?` (left out ${sk} trade, charge and balance rows)`:''))}}
-  else if(k==='pos'){const dt=new DataTransfer();dt.items.add(files[0]);$('piFile').files=dt.files;openImport('pos');toast('File ready: check the options and tap Import')}
+    res.forEach(r=>{if(!r.out)Object.assign(r,{out:[],bad:[],fo:0,notDone:0,renamed:new Map(),unknown:new Set()})});impPreview('trades',res,false)}
+  else if(k==='funds'){const res=texts.map(([n,t])=>Object.assign(parseFunds(t),{file:n}));if(!res.some(r=>r.out?.length))return toast((res.find(r=>r.err)?.err||'No deposits or withdrawals found in the file')+' Open “What the file needs” for help.');
+    res.forEach(r=>{if(!r.out)Object.assign(r,{out:[],skipped:0})});impPreview('funds',res)}
+  else if(k==='pos'){if(!$('piDate').value)$('piDate').value=today();const o=posOpts(),r=parsePositions(texts[0][1],o);if(r.err)return toast(r.err+' Open “What the file needs” for help.');impPreview('pos',[texts[0][1]],o)}
   else if(k==='daily'){$('helpDlg').close();importDaily(texts[0][1])}}
 $('hBody').addEventListener('click',e=>{const t=e.target;
   const tile=t.closest('[data-hb]');if(tile){IMP.br=tile.dataset.hb;return impRender()}
@@ -2096,8 +2138,9 @@ $('hBody').addEventListener('click',e=>{const t=e.target;
   if(t.id==='hChoose'){const i=$('hFiles');i.multiple=IMP.k==='trades'||IMP.k==='funds';i.value='';return i.click()}
   if(t.id==='hPaste'){const box={trades:'trades',funds:'funds',pos:'pos'}[IMP.k];if(box)return openImport(box);$('helpDlg').close();show('daily');$('dlImportBox').hidden=false;return}
   if(t.id==='hSample')return download(`sample-${IMP.k==='pos'?'positions':IMP.k}.csv`,HELP[IMP.k].sample,'text/csv');
-  if(t.id==='hDo')return impCommit()});
-$('hBody').addEventListener('change',e=>{if(e.target.id==='hReplace'){IMP.res.replace=e.target.checked;impRender()}});
+  if(t.id==='hDo')return IMP.res.kind==='funds'?fundsCommit():IMP.res.kind==='pos'?posCommit():impCommit()});
+$('hBody').addEventListener('change',e=>{const t=e.target;if(t.id==='hReplace'){IMP.res.replace=t.checked;impRender()}
+  if(t.name==='hpMode'){IMP.res.opts.mode=t.value;impRender()}if(t.id==='hpDate'){IMP.res.opts.date=t.value||today();impRender()}if(t.id==='hpDep'){IMP.res.opts.deposit=t.checked;impRender()}});
 $('hFiles').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length)impFiles(f)};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-help]');if(b){e.preventDefault();e.stopPropagation();openImp(b.dataset.help)}},true);
 $('hClose').onclick=()=>$('helpDlg').close();$('helpDlg').addEventListener('click',e=>{if(e.target===$('helpDlg'))$('helpDlg').close()});
@@ -2244,7 +2287,7 @@ $('priceCopy').onclick=async()=>{const s=C.holds.map(h=>h.sym).join('\n');try{aw
 $('fundForm').addEventListener('submit',e=>{e.preventDefault();const amt=+$('fd_amt').value;if(!(amt>0))return toast('Enter an amount');dropSample();
   P().funds.push({id:uid(),date:$('fd_date').value,type:$('fd_type').value,amt,note:$('fd_note').value.trim()||($('fd_type').value==='dep'?'Funds added':'Funds withdrawn')});save();render();$('fd_amt').value='';$('fd_note').value='';toast('Saved')});
 $('fundTable').addEventListener('click',async e=>{const b=e.target.closest('[data-delf]');if(b&&await ask('Delete this entry?')){P().funds=P().funds.filter(f=>f.id!==b.dataset.delf);save();render()}});
-$('fundImport').onclick=()=>{if(!$('fundCsv').value.trim())return toast('Choose a CSV file or paste the rows');importFunds($('fundCsv').value);if(!$('fundCsv').value)$('fdImpBox').hidden=true};
+$('fundImport').onclick=()=>{if(!$('fundCsv').value.trim())return toast('Choose a CSV file or paste the rows');importFunds($('fundCsv').value)};
 // charges
 $('brokerSel').onchange=e=>{const p=P();if(e.target.value==='custom'&&!p.rates){const b=BROKERS[p.broker]||BROKERS[DEFAULT_BROKER];p.rates={del:{...b.del},intra:{...b.intra},dp:b.dp}}p.broker=e.target.value;p.brokerSet=true;save();render();toast('Charges now use '+BROKERS[p.broker].name)};
 $('caBox').addEventListener('change',e=>{const c=e.target.closest('[data-ca]');if(!c)return;const p=P(),k=c.dataset.ca;p.caOff=(p.caOff||[]).filter(x=>x!==k);p.caOn=(p.caOn||[]).filter(x=>x!==k);(c.checked?p.caOn:p.caOff).push(k);save();setTimeout(render);toast(c.checked?'Applied':'Not applied')});
