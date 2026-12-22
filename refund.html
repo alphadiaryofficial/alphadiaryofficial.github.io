@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Refund policy · Alpha Diary</title>
+<link rel="icon" type="image/png" href="icons/icon-32.png">
+<style>
+body{font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#1b1f3b;background:#f6f7fc;margin:0}
+main{max-width:720px;margin:0 auto;padding:32px 20px 60px}
+h1{font-size:30px;margin:0 0 4px}h2{font-size:20px;margin:28px 0 6px}
+.sub{color:#5d6485;margin:0 0 24px}a{color:#4f46e5}
+table{border-collapse:collapse;width:100%;font-size:15px}td,th{border-bottom:1px solid #e2e5f1;padding:8px 6px;text-align:left;vertical-align:top}
+</style>
+<script src="config.js"></script>
+</head>
+<body><main>
+<h1>Refund and cancellation policy</h1>
+<p class="sub"><span class="app">Alpha Diary</span> · last updated 22 December 2026</p>
+
+<p>We want you to pay only for something you find useful. That's why every new account starts with a free <span id="trial">14</span>-day trial of Pro, with no card needed, so you can try everything before paying.</p>
+
+<h2>Plans</h2>
+<ul id="plans"><li>Pro monthly: ₹199 for one month</li><li>Pro yearly: ₹1,499 for one year</li></ul>
+<p>Each payment is a one-time purchase through Razorpay. <b>Nothing renews automatically</b>, so there is no subscription to cancel: when your plan period ends, it simply stops unless you choose to pay again.</p>
+
+<h2>7-day money-back guarantee</h2>
+<p>If you're not happy with a purchase, email us within <b>7 days of the payment</b> and we will refund it in full. No questions asked. This applies to your first purchase of each plan.</p>
+
+<h2>After 7 days</h2>
+<p>After 7 days we don't refund the remaining part of a plan, because the full period is already added to your account. You keep Pro until the end of the period you paid for.</p>
+
+<h2>Always refunded</h2>
+<ul>
+<li><b>Duplicate payments</b>: if you were charged twice for the same purchase.</li>
+<li><b>Failed activation</b>: if money left your account but Pro wasn't added, and we can't fix it within 2 working days.</li>
+<li><b>Payments we can't honour</b>: if we stop offering the service, we refund the unused part of active plans.</li>
+</ul>
+<p>Payments that fail at Razorpay are reversed automatically by your bank or payment provider, usually within 5–7 working days.</p>
+
+<h2>How to ask for a refund</h2>
+<p>Email <a class="mail" href="mailto:alphadiary.official@gmail.com">alphadiary.official@gmail.com</a> from the email you sign in with, and include the Razorpay payment ID (you'll find it under Settings → Account → Payments, and in Razorpay's receipt email).</p>
+<p>We reply within 2 working days. Approved refunds go back to the original payment method through Razorpay and normally reach you within <b>5–7 working days</b>, depending on your bank. When a refund is made, the Pro time from that payment is removed from your account.</p>
+
+<h2>Contact</h2>
+<p>Questions about payments or refunds: <a class="mail" href="mailto:alphadiary.official@gmail.com">alphadiary.official@gmail.com</a></p>
+<p class="sub" style="margin-top:32px"><a href="./">Open the app</a> · <a href="privacy.html">Privacy policy</a> · <a href="terms.html">Terms of use</a> · <a href="refund.html">Refund policy</a></p>
+</main>
+<script>
+const c=window.APP_CONFIG||{};
+if(c.appName)document.querySelectorAll('.app').forEach(e=>e.textContent=c.appName);
+if(c.supportEmail)document.querySelectorAll('.mail').forEach(e=>{e.href='mailto:'+c.supportEmail;e.textContent=c.supportEmail});
+const pl=c.plans||[],tl=document.getElementById('plans');
+if(tl&&pl.length)tl.innerHTML=pl.map(p=>`<li>${p.name}: ₹${(+p.price).toLocaleString('en-IN')} for one ${p.per}</li>`).join('');
+const td=document.getElementById('trial');if(td&&c.trialDays)td.textContent=c.trialDays;
+</script>
+</body>
+</html>

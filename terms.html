@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Terms of use · Alpha Diary</title>
+<link rel="icon" type="image/png" href="icons/icon-32.png">
+<style>
+body{font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#1b1f3b;background:#f6f7fc;margin:0}
+main{max-width:720px;margin:0 auto;padding:32px 20px 60px}
+h1{font-size:30px;margin:0 0 4px}h2{font-size:20px;margin:28px 0 6px}
+.sub{color:#5d6485;margin:0 0 24px}a{color:#4f46e5}
+table{border-collapse:collapse;width:100%;font-size:15px}td,th{border-bottom:1px solid #e2e5f1;padding:8px 6px;text-align:left;vertical-align:top}
+</style>
+<script src="config.js"></script>
+</head>
+<body><main>
+<h1>Terms of use</h1>
+<p class="sub"><span class="app">Alpha Diary</span> · last updated 22 December 2026</p>
+
+<p>These terms apply when you use <span class="app">Alpha Diary</span>, the website at alphadiaryofficial.github.io and the Android app that opens it (together, "the app"). By using the app you agree to them. If you don't agree, please don't use the app.</p>
+
+<h2>What the app does</h2>
+<p>The app is a journal for your own stock market activity. You record trades, funds and notes; it calculates positions, profit and loss, charges, returns and comparisons with indices and funds. It is a record-keeping and analysis tool only.</p>
+
+<h2>Not investment advice</h2>
+<p>Nothing in the app is a recommendation to buy, sell or hold any security. We are not a SEBI-registered investment adviser, research analyst or stockbroker. Decisions you make in the market are yours alone, and you should consult a registered adviser if you need advice.</p>
+
+<h2>Accuracy of data</h2>
+<ul>
+<li>Live prices come from Google Finance through a Google Sheet and can be delayed by up to about 20 minutes, missing or wrong. Daily closing prices come from NSE's public files. Some index values are estimates and are marked as such.</li>
+<li>Brokerage, taxes and other charges are estimates based on published rates, which brokers and the government can change at any time.</li>
+<li>Results depend on what you enter or import. Always check important figures against your broker's contract notes and statements, which are the official record. We are not responsible for losses arising from errors, delays or gaps in the data or calculations.</li>
+</ul>
+
+<h2>Your account</h2>
+<ul>
+<li>You must be 18 or older and able to enter into a contract under Indian law.</li>
+<li>You sign in with a one-time code sent to your email. Keep your email account secure; anyone who can read it can sign in as you.</li>
+<li>Your synced journal is end-to-end encrypted with a passphrase only you know. If you lose both your passphrase and your recovery key, we cannot recover the cloud copy. Keep your own backups.</li>
+<li>One account is for one person. Don't share it or resell access to it.</li>
+</ul>
+
+<h2>Free trial and Pro plans</h2>
+<p>New accounts get a free <span id="trial">14</span>-day trial of Pro. After that, Pro features need a paid plan:</p>
+<ul id="plans"><li>Pro monthly: ₹199 for one month</li><li>Pro yearly: ₹1,499 for one year</li></ul>
+<ul>
+<li>Payments are one-time, through Razorpay, by UPI, card or netbanking. Plans <b>do not renew automatically</b>; you choose whether to pay again. Paying while a plan is active adds the time to the end of it.</li>
+<li>Prices include any applicable taxes unless stated otherwise. We may change prices for future purchases; a change never affects time you have already paid for.</li>
+<li>If a plan ends, your journal stays on your device and you can still open and export it. Cloud sync and Pro features pause until you renew.</li>
+<li>Refunds are covered by our <a href="refund.html">refund policy</a>.</li>
+</ul>
+
+<h2>Acceptable use</h2>
+<p>Don't misuse the app: no attempts to break its security, access other people's data, overload it, copy or resell it, or use it for anything unlawful.</p>
+
+<h2>Your data</h2>
+<p>Your journal belongs to you. How we handle data is described in our <a href="privacy.html">privacy policy</a>. You can export your data at any time from Settings.</p>
+
+<h2>Availability and changes</h2>
+<p>We work to keep the app available and accurate but don't guarantee it will be uninterrupted or error-free. Third-party services it relies on (Google, NSE, Razorpay, Supabase, mfapi.in) can change or stop. We may update features, and we will post changes to these terms on this page with a new date.</p>
+
+<h2>Limitation of liability</h2>
+<p>The app is provided "as is". To the extent the law allows, we are not liable for any trading or investment losses, lost profits, or indirect damages from using the app. Our total liability for any claim is limited to the amount you paid us in the 12 months before the claim.</p>
+
+<h2>Ending use</h2>
+<p>You can stop using the app and delete your data at any time (see the privacy policy). We may suspend accounts that break these terms.</p>
+
+<h2>Governing law</h2>
+<p>These terms are governed by the laws of India, and disputes are subject to the jurisdiction of Indian courts.</p>
+
+<h2>Contact</h2>
+<p>Questions about these terms: <a class="mail" href="mailto:alphadiary.official@gmail.com">alphadiary.official@gmail.com</a></p>
+<p class="sub" style="margin-top:32px"><a href="./">Open the app</a> · <a href="privacy.html">Privacy policy</a> · <a href="terms.html">Terms of use</a> · <a href="refund.html">Refund policy</a></p>
+</main>
+<script>
+const c=window.APP_CONFIG||{};
+if(c.appName)document.querySelectorAll('.app').forEach(e=>e.textContent=c.appName);
+if(c.supportEmail)document.querySelectorAll('.mail').forEach(e=>{e.href='mailto:'+c.supportEmail;e.textContent=c.supportEmail});
+const pl=c.plans||[],tl=document.getElementById('plans');
+if(tl&&pl.length)tl.innerHTML=pl.map(p=>`<li>${p.name}: ₹${(+p.price).toLocaleString('en-IN')} for one ${p.per}</li>`).join('');
+const td=document.getElementById('trial');if(td&&c.trialDays)td.textContent=c.trialDays;
+</script>
+</body>
+</html>

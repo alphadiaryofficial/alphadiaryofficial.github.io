@@ -1,7 +1,7 @@
 // Offline support: the app opens without a connection, using the last copy it saw.
 // Same-site files load fresh when online (network first) and from the cache when offline.
 // Price history for past years never changes, so it is served from the cache first.
-const CACHE = 'tj-v23';
+const CACHE = 'tj-v24';
 const SHELL = ['./', 'index.html', 'config.js', 'nse-symbols.js', 'vendor/supabase.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-32.png', 'icons/apple-touch-icon.png'];
 
