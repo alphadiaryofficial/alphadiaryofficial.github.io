@@ -332,6 +332,23 @@ html[data-theme=dark] .qhelp i{background:#7c6cf2}
 .hcols{font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--bg2);border-radius:8px;padding:6px 8px;display:block;overflow-x:auto;white-space:nowrap;margin:6px 0}
 
 .impbar{margin:-6px 0 16px}.impbox{margin-bottom:18px;border:2px dashed color-mix(in srgb,var(--sky) 35%,transparent)!important}
+
+.btiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.btile{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px 10px 14px;border:1px solid var(--line);border-radius:16px;background:var(--bg2);color:var(--ink);font:inherit;font-weight:700;cursor:pointer;min-height:104px;transition:transform .2s var(--ease),box-shadow .2s,border-color .2s}
+.btile:hover{transform:translateY(-2px);box-shadow:var(--sh2);border-color:var(--sky)}.btile:active{transform:scale(.98)}
+.btile i,.bhead i{font-style:normal;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--bt);color:var(--pt);font-size:20px;font-weight:800}
+.btile small{position:absolute;top:6px;right:8px;font-size:11px;font-weight:700;color:var(--sky)}.btile.mine{border-color:var(--sky)}
+.hback{border:0;background:none;color:var(--sky);font:inherit;font-weight:600;padding:4px 0;cursor:pointer;min-height:32px}
+.bhead{display:flex;gap:12px;align-items:center;margin:6px 0 12px}.bhead b{display:block}.bhead small{color:var(--mute);font-size:13px}
+.bsteps{list-style:none;counter-reset:st;padding:0;margin:0 0 8px;display:grid;gap:8px}
+.bsteps li{counter-increment:st;display:grid;grid-template-columns:26px 1fr;gap:10px;align-items:start;background:var(--bg3);border-radius:12px;padding:10px 12px;line-height:1.45;font-size:15px}
+.bsteps li::before{content:counter(st);width:24px;height:24px;border-radius:50%;background:var(--sky);color:#fff;display:grid;place-items:center;font-size:13px;font-weight:800}
+html[data-theme=dark] .bsteps li::before{background:#7c6cf2}
+.hmore{margin-top:14px}.hmore summary{font-size:14px}
+.pvsum{background:var(--p3);border-radius:14px;padding:12px 14px;margin:6px 0 10px;line-height:1.5}.pvsum>b:first-child{font-size:20px}
+.pvlist{display:grid;gap:4px;margin-bottom:4px}.pvlist>div{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto;column-gap:10px;align-items:center;padding:8px 2px;border-bottom:1px solid var(--line);font-size:14px}
+.pvlist .pill{grid-row:span 2}.pvlist b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pvlist em{font-style:normal;font-variant-numeric:tabular-nums;text-align:end}.pvlist small{grid-column:2/4;color:var(--mute);font-size:12.5px}
+.pvnotes{margin:10px 0;padding-left:20px;font-size:14px;line-height:1.55;color:var(--mute)}.pvnotes .warn{color:var(--down)}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -743,7 +760,7 @@ html[data-theme=dark] .qhelp i{background:#7c6cf2}
 
 <dialog id="vaultDlg"><h3 id="vTitle" style="margin-top:0"></h3><div id="vBody"></div><p id="vErr" class="down" hidden style="margin:8px 0 0"></p><div class="row" id="vBtns" style="margin-top:14px"></div></dialog>
 <dialog id="choiceDlg"><p id="choiceMsg" style="white-space:pre-line"></p><div id="choiceBtns" style="display:grid;gap:8px"></div></dialog>
-<dialog id="helpDlg" aria-labelledby="hTitle"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;align-items:flex-start"><h3 id="hTitle" style="margin:0"></h3><button type="button" class="btn alt sm" id="hClose" aria-label="Close">✕</button></div><p class="note" id="hIntro" style="margin:6px 0 12px"></p><div class="hbrokers" id="hBrokers" role="tablist"></div><div id="hBody"></div></dialog>
+<dialog id="helpDlg" aria-labelledby="hTitle"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;align-items:flex-start"><h3 id="hTitle" style="margin:0"></h3><button type="button" class="btn alt sm" id="hClose" aria-label="Close">✕</button></div><div id="hBody"></div><input type="file" id="hFiles" multiple accept=".csv,.tsv,.txt,.xls,.xlsx,text/csv" hidden></dialog>
 <dialog id="dlg"><p id="dlgMsg"></p><div class="row"><button class="btn pink" id="dlgOk">Yes</button><button class="btn alt" id="dlgNo">Cancel</button></div></dialog>
 <div id="toast" role="status"></div>
 
@@ -1664,28 +1681,37 @@ const num=s=>+String(s??'').replace(/[₹,\s]/g,'')||0;
 const csvCell=v=>/[",\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':String(v??'');
 function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 const colFinder=h=>(...names)=>h.findIndex(x=>names.some(n=>x===n))>=0?h.findIndex(x=>names.some(n=>x===n)):h.findIndex(x=>names.some(n=>x.includes(n)));
-function importCSV(txt,replace){
-  const rows=fromHeader(parseCSV(txt),[['date'],['symbol','stock','scrip','ticker','name','instrument'],['qty','quantity','shares','units']]);if(rows.length<2)return toast('Need a header row and at least one trade');
+// Company names in broker files ("Reliance Industries Ltd") are matched to NSE tickers
+let NAMEIDX=null;
+const normName=x=>String(x).toLowerCase().replace(/&/g,' and ').replace(/\b(limited|ltd|the|company|co|corporation|corp|inc|india|private|pvt)\b\.?/g,' ').replace(/[^a-z0-9]+/g,' ').trim();
+function toTicker(raw){const s=String(raw).trim().toUpperCase().replace(/^(NSE|BSE|BOM)[:_ ]/,'').replace(/-(EQ|BE|BZ|SM|ST)$/,''),c=s.replace(/\s+/g,'');
+  if(!c||SYMS.has(c)||/^\d{6}$/.test(c)||!SYMS.size)return{sym:c};
+  if(!NAMEIDX){NAMEIDX=new Map();for(const[k,v]of SYMS){const n=normName(v);if(n&&!NAMEIDX.has(n))NAMEIDX.set(n,k)}}
+  const n=normName(raw);if(NAMEIDX.has(n))return{sym:NAMEIDX.get(n),from:String(raw).trim()};
+  if(n.length>=4){let hit=null,cnt=0;for(const[nn,k]of NAMEIDX)if(nn.startsWith(n+' ')){hit=k;if(++cnt>1)break}if(cnt===1)return{sym:hit,from:String(raw).trim()}}
+  return{sym:c,unknown:true}}
+// Read trades from one CSV text; nothing is saved here
+function parseTrades(txt){
+  const rows=fromHeader(parseCSV(txt),[['date'],['symbol','stock','scrip','ticker','name','instrument'],['qty','quantity','shares','units']]);if(rows.length<2)return{err:'Need a header row and at least one trade'};
   const h=rows[0].map(x=>x.trim().toLowerCase()),col=colFinder(h);
   const ci={date:col('date'),sym:col('symbol','stock','scrip','ticker'),side:col('side','type','action','buy/sell','transaction'),qty:col('qty','quantity','shares','units'),price:col('price','rate','entry'),chg:col('charges','brokerage','fees'),exch:col('exchange','exch'),sl:col('sl','stop loss','stoploss','stop'),tgt:col('target','tgt'),setup:col('setup','strategy','tag'),notes:col('notes','note','remarks','comment','reason')};
   if(ci.sym<0)ci.sym=col('instrument','name');
   const vi=ci.price<0?col('value','amount','total'):-1,st=col('order status','status'),sg=col('segment','instrument type');
-  if([ci.date,ci.sym,ci.qty].some(i=>i<0)||(ci.price<0&&vi<0))return toast('Could not find Date, Symbol, Qty and Price columns. Tap ? for help.');
-  let fo=0,notDone=0;
-  const out=[],bad=[],g=(r,i)=>i>=0?(r[i]||'').trim():'';
-  rows.slice(1).forEach((r,i)=>{if(st>=0&&/cancel|reject|fail|expire/i.test(g(r,st)))return notDone++;if(sg>=0&&/f&?o|fut|opt|deriv|cds|curr|com|mcx/i.test(g(r,sg)))return fo++;
-    const date=parseDate(g(r,ci.date)),sym=g(r,ci.sym).toUpperCase().replace(/^(NSE|BSE|BOM)[:_ ]/,'').replace(/-(EQ|BE|BZ|SM|ST)$/,''),qty=num(r[ci.qty]);
+  if([ci.date,ci.sym,ci.qty].some(i=>i<0)||(ci.price<0&&vi<0))return{err:'Could not find Date, Symbol, Qty and Price columns.'};
+  const R={out:[],bad:[],notDone:0,fo:0,renamed:new Map(),unknown:new Set()},g=(r,i)=>i>=0?(r[i]||'').trim():'';
+  rows.slice(1).forEach((r,i)=>{if(st>=0&&/cancel|reject|fail|expire/i.test(g(r,st)))return R.notDone++;if(sg>=0&&/f&?o|fut|opt|deriv|cds|curr|com|mcx/i.test(g(r,sg)))return R.fo++;
+    if(/(FUT|\d(CE|PE))$/.test(g(r,ci.sym).toUpperCase().replace(/\s+/g,'')))return R.fo++;
+    const date=parseDate(g(r,ci.date)),tk=toTicker(g(r,ci.sym)),sym=tk.sym,qty=num(r[ci.qty]);
     let side=ci.side>=0?g(r,ci.side).toUpperCase():'BUY';side=/^S/.test(side)?'SELL':'BUY';
     const q=Math.abs(qty);if(ci.side<0&&qty<0)side='SELL';
-    if(!date||!sym||!q)return bad.push(i+2);
+    if(!date||!sym||!q)return R.bad.push(i+2);
+    if(tk.from&&tk.from.toUpperCase()!==sym)R.renamed.set(tk.from,sym);if(tk.unknown)R.unknown.add(sym);
     const ch=ci.chg>=0?num(r[ci.chg]):0,ex=g(r,ci.exch).toUpperCase();
-    out.push({id:uid(),date,sym,side,qty:q,price:ci.price>=0?num(r[ci.price]):Math.abs(num(r[vi]))/q,exch:/BSE|BOM/.test(ex)?'BSE':'NSE',chg:ch>0?ch:null,sl:nz(num(r[ci.sl])||null),tgt:nz(num(r[ci.tgt])||null),setup:g(r,ci.setup),notes:g(r,ci.notes)})});
-  if(!out.length)return toast('No valid rows found');
-  dropSample();if(replace)P().trades=[];
-  P().trades.push(...out);save();render();$('csvIn').value='';
-  toast(`Imported ${out.length} trades into ${P().name}`+(bad.length?`, skipped rows ${bad.slice(0,8).join(', ')}${bad.length>8?'…':''}`:'')+(notDone?`, ${notDone} cancelled or rejected orders left out`:'')+(fo?`, ${fo} F&O or commodity rows left out`:''));
-}
-function importFunds(txt){
+    R.out.push({id:uid(),date,sym,side,qty:q,price:ci.price>=0?num(r[ci.price]):Math.abs(num(r[vi]))/q,exch:/BSE|BOM/.test(ex)?'BSE':'NSE',chg:ch>0?ch:null,sl:nz(num(r[ci.sl])||null),tgt:nz(num(r[ci.tgt])||null),setup:g(r,ci.setup),notes:g(r,ci.notes)})});
+  return R}
+// Pasted rows go through the same check-before-saving screen as files
+function importCSV(txt,replace){const R=parseTrades(txt);if(R.err)return toast(R.err+' Tap ? for help.');if(!R.out.length)return toast('No valid rows found');openImp('trades','other');impPreview([R],replace)}
+function importFunds(txt,quiet){
   const rows=fromHeader(parseCSV(txt),[['date'],['amount','amt','credit','debit','value']]);if(rows.length<2)return toast('Need a header row and at least one row');
   const h=rows[0].map(x=>x.trim().toLowerCase()),col=colFinder(h),di=col('date'),ai=col('amount','amt','value'),ti=col('type'),ni=col('description','note','narration','remarks','particulars');
   const cr=col('credit'),dr=col('debit'),led=ai<0&&(cr>=0||dr>=0);
@@ -1696,7 +1722,7 @@ function importFunds(txt){
     if(led&&!moneyRow(r)){skipped++;continue}
     const t=ti>=0&&!led?(r[ti]||'').toLowerCase():'',wd=/with|debit|out|pay ?out/.test(t)||(!t&&a<0);out.push({id:uid(),date,type:wd?'wd':'dep',amt:Math.abs(a),note:ni>=0?(r[ni]||'').trim():''})}
   if(!out.length)return toast(led?'No deposits or withdrawals found in this ledger. Tap ? for help.':'No valid rows found');
-  dropSample();P().funds.push(...out);save();render();$('fundCsv').value='';toast(`Imported ${out.length} entries`+(led&&skipped?` (left out ${skipped} trade, charge and balance rows)`:''));
+  dropSample();P().funds.push(...out);save();render();$('fundCsv').value='';if(quiet)return{n:out.length,skipped:led?skipped:0};toast(`Imported ${out.length} entries`+(led&&skipped?` (left out ${skipped} trade, charge and balance rows)`:''));
 }
 
 // ---------- Google Sheet price sync ----------
@@ -1978,60 +2004,102 @@ function confetti(){if(RM.matches)return;const c=document.createElement('canvas'
 
 // ---------- bulk import boxes (Trades, Funds) ----------
 const IMPBOX={trades:['trades','trImpBox'],funds:['funds','fdImpBox'],pos:['pos','posImportBox']};
-function openImport(k){const[tab,box]=IMPBOX[k];show(tab);$(box).hidden=false;setTimeout(()=>$(box).scrollIntoView({behavior:RM.matches?'auto':'smooth',block:'start'}),60)}
-$('trImpOpen').onclick=()=>{const b=$('trImpBox');b.hidden=!b.hidden;if(!b.hidden)b.scrollIntoView({behavior:'smooth',block:'nearest'})};
-$('fdImpOpen').onclick=()=>{const b=$('fdImpBox');b.hidden=!b.hidden;if(!b.hidden)b.scrollIntoView({behavior:'smooth',block:'nearest'})};
+function openImport(k){const[tab,box]=IMPBOX[k];show(tab);$(box).hidden=false;if(k==='pos'&&!$('piDate').value)$('piDate').value=today();if($('helpDlg').open)$('helpDlg').close();setTimeout(()=>$(box).scrollIntoView({behavior:RM.matches?'auto':'smooth',block:'start'}),60)}
+$('trImpOpen').onclick=()=>openImp('trades');
+$('fdImpOpen').onclick=()=>openImp('funds');
 document.addEventListener('click',e=>{const o=e.target.closest('[data-imp]');if(o)return openImport(o.dataset.imp);const c=e.target.closest('[data-impclose]');if(c)$(IMPBOX[c.dataset.impclose][1]).hidden=true});
 // ---------- "?" help: how to get each file from your broker ----------
 async function readCsvFile(f){if(/\.xlsx?$/i.test(f.name)){toast('That is an Excel file. Open it in Excel or Google Sheets, save it as CSV, then choose the CSV here.');return null}return f.text()}
-const HB=[['zerodha','Zerodha'],['dhan','Dhan'],['groww','Groww'],['angel','Angel One'],['fyers','Fyers'],['upstox','Upstox'],['other','Other / my own sheet']];
+const HB=[['dhan','Dhan','D'],['zerodha','Zerodha','Z'],['groww','Groww','G'],['angel','Angel One','A'],['fyers','Fyers','F'],['upstox','Upstox','U'],['other','Other / Google Sheet','+']];
+const PICK='Tap <b>Choose CSV files</b> below and select the file';
 const HELP={
- trades:{t:'Import your trades from your broker',i:'Download your <b>tradebook</b> (all buys and sells) from your broker, then load it in <b>Trades → Import CSV</b>. Pick your broker:',
-  cols:'Date, Symbol, Buy/Sell, Qty, Price, Charges, SL, Target, Setup, Notes',need:'Date, Symbol, Buy/Sell (or Type), Qty and Price (or Value). The rest is optional; leave Charges out and the app works them out from your broker\'s rates.',
+ trades:{t:'Import trades from your broker',i:'Pick your broker. You\'ll see where to download your trade history, then choose the file. Company names are matched to NSE tickers, and you can check everything before it\'s saved.',
+  cols:'Date, Symbol, Buy/Sell, Qty, Price, Charges, SL, Target, Setup, Notes',need:'Date, Symbol (or company name), Buy/Sell, Qty and Price (or Value). The rest is optional; leave Charges out and the app works them out from your broker\'s rates.',
   sample:'Date,Symbol,Type,Qty,Price,Charges,SL,Target,Setup,Notes\n15-01-2024,RELIANCE,BUY,10,2450.50,,2300,2800,Breakout,First entry\n20-03-2024,RELIANCE,SELL,10,2890,,,,,Target hit\n',
-  b:{zerodha:['Log in to <b>Console</b> (console.zerodha.com) on a computer, or open Console from the Kite app menu.','Go to <b>Reports → Tradebook</b>.','Choose segment <b>Equity</b> and your date range, then tap <b>Download → CSV</b>. If the range is limited, download one year at a time.','Here: <b>Trades → Import CSV</b> → choose the file → <b>Import</b>.'],
-   dhan:['Log in at <b>web.dhan.co</b>.','Open your <b>profile</b> (top right) → <b>Reports</b> → <b>Trade history</b> (Equity).','Choose your date range and download.','If you get an Excel file, save it as CSV (see the tip below), then import it in <b>Trades → Import CSV</b>.'],
-   groww:['Open <b>groww.in</b> on a computer and log in.','Go to your <b>profile → Reports → Stocks → Order history</b>.','Choose the date range and download the Excel file.','Save it as CSV and import it in <b>Trades → Import CSV</b>. Cancelled and rejected orders are left out by themselves.'],
-   angel:['Log in to the Angel One website or app.','Go to <b>Profile → Reports → Trade book</b> (sometimes called Transaction report).','Choose your dates and download.','Save as CSV if needed, then import it in <b>Trades → Import CSV</b>.'],
-   fyers:['Log in to <b>myaccount.fyers.in</b>.','Go to <b>Reports → Tradebook</b> and choose Equity.','Choose your date range and download.','Import it in <b>Trades → Import CSV</b>. Symbols like NSE:SBIN-EQ are cleaned up by themselves.'],
-   upstox:['Log in to Upstox on the web.','Go to <b>Reports → Tradebook</b> (under Trade or P&amp;L reports).','Download for your date range and save as CSV if needed.','Import it in <b>Trades → Import CSV</b>.'],
-   other:['Keep a header row on top, one trade per row.','Copy the rows from Google Sheets or Excel and paste them into the box in <b>Trades → Import CSV</b>, or choose the .csv file.','Not sure of the layout? Download the sample file below and fill it in.']}},
- funds:{t:'Import deposits and withdrawals',i:'Download your broker\'s <b>ledger</b> (funds statement). The app keeps only the money you added and withdrew, and leaves out trades, charges and balances. Pick your broker:',
+  b:{dhan:{s:['Go to <b>journal.dhan.co</b> and log in with your Dhan account.','Open <b>Statements &amp; Reports</b>, then <b>Equity &amp; F&amp;O</b>.','Pick <b>Global Transaction</b> and download it in <b>CSV</b> format, once for each financial year.','Tap <b>Choose CSV files</b> below and select all the years\' files together.'],n:'F&amp;O rows are left out by themselves. Shares from an IPO or a transfer aren\'t in this file: add those with the trade form.'},
+   zerodha:{s:['Go to <b>console.zerodha.com</b> and log in (or open Console from the Kite menu).','Open <b>Reports → Tradebook</b> and choose segment <b>Equity</b>.','Choose a date range and tap <b>Download → CSV</b>. If the range is limited, download one financial year at a time.','Tap <b>Choose CSV files</b> below and select all the files together.'],n:'F&amp;O rows are left out by themselves.'},
+   groww:{s:['Open <b>groww.in</b> on a computer and log in.','Go to your <b>profile → Reports → Stocks</b> and pick <b>Order history</b>.','Choose the dates and download. Groww gives an Excel file: open it and save it as CSV.',PICK+'.'],n:'Cancelled and rejected orders are left out by themselves.'},
+   angel:{s:['Log in to the Angel One website or app.','Go to <b>Profile → Reports → Trade book</b> (sometimes called Transaction report).','Choose your dates and download it. If it\'s an Excel file, save it as CSV.',PICK+'.']},
+   fyers:{s:['Log in to <b>myaccount.fyers.in</b>.','Go to <b>Reports → Tradebook</b> and choose Equity.','Choose your date range and download it.',PICK+'.'],n:'Symbols like NSE:SBIN-EQ are cleaned up by themselves.'},
+   upstox:{s:['Log in to Upstox on the web.','Go to <b>Reports</b> and download the <b>Tradebook</b> for your date range.','If it\'s an Excel file, save it as CSV.',PICK+'.']},
+   other:{s:['Keep one header row on top and one trade per row (Google Sheets, Excel or another app).','In Google Sheets: <b>File → Download → Comma-separated values (.csv)</b>.',PICK+', or tap <b>Paste rows instead</b>.'],paste:1}}},
+ funds:{t:'Import deposits and withdrawals',i:'Pick your broker. Download your <b>ledger</b> (funds statement): the app keeps only the money you added and withdrew, and leaves out trades, charges and balances.',
   cols:'Date, Type, Amount, Description',need:'Date and Amount (negative for withdrawals), or Type (Deposit / Withdrawal) and Amount. A broker ledger with Debit and Credit columns also works.',
   sample:'Date,Type,Amount,Description\n02-01-2024,Deposit,200000,Funds added\n15-06-2024,Withdrawal,25000,Payout to bank\n',
-  b:{zerodha:['Log in to <b>Console</b> (console.zerodha.com).','Go to <b>Funds → Statement</b> (ledger).','Choose your date range and download the CSV.','Here: <b>Funds → Import CSV</b> → choose the file → <b>Import</b>.'],
-   dhan:['Log in at <b>web.dhan.co</b>.','Open <b>profile → Reports → Ledger</b>.','Download for your date range and save it as CSV.','Import it in <b>Funds → Import CSV</b>.'],
-   groww:['Open <b>groww.in</b> on a computer.','Go to <b>profile → Reports</b> and download the <b>Ledger</b> (or your stocks balance transactions).','Save it as CSV and import it in <b>Funds</b>.'],
-   angel:['In Angel One, go to <b>Profile → Reports → Ledger</b>.','Download for your date range and save as CSV if needed.','Import it in <b>Funds</b>.'],
-   fyers:['Log in to <b>myaccount.fyers.in</b>.','Go to <b>Reports → Ledger</b> and download it.','Import it in <b>Funds</b>.'],
-   upstox:['In Upstox on the web, go to <b>Reports → Ledger</b>.','Download for your date range.','Import it in <b>Funds</b>.'],
-   other:['List each deposit and withdrawal with its date and amount.','Paste the rows into the box in <b>Funds → Import CSV</b>, or choose the .csv file.','Not sure of the layout? Download the sample file below.']}},
- pos:{t:'Import your current holdings',i:'Download your <b>holdings</b> from your broker. Each row becomes an opening buy at your average price, so your cost matches the broker\'s. Pick your broker:',
+  b:{dhan:{s:['Go to <b>journal.dhan.co</b> (or web.dhan.co) and log in.','Open <b>Statements &amp; Reports</b> and download the <b>Ledger</b> as CSV for your date range.',PICK+'s.']},
+   zerodha:{s:['Go to <b>console.zerodha.com</b> and log in.','Open <b>Funds → Statement</b> (ledger), choose your dates and download the CSV.',PICK+'s.']},
+   groww:{s:['Open <b>groww.in</b> on a computer.','Go to <b>profile → Reports</b> and download the <b>Ledger</b> (stocks balance transactions). Save it as CSV.',PICK+'.']},
+   angel:{s:['In Angel One, go to <b>Profile → Reports → Ledger</b>.','Download it for your dates and save as CSV if needed.',PICK+'.']},
+   fyers:{s:['Log in to <b>myaccount.fyers.in</b>.','Go to <b>Reports → Ledger</b> and download it.',PICK+'.']},
+   upstox:{s:['In Upstox on the web, go to <b>Reports → Ledger</b>.','Download it for your dates.',PICK+'.']},
+   other:{s:['List each deposit and withdrawal with its date and amount.',PICK+', or tap <b>Paste rows instead</b>.'],paste:1}}},
+ pos:{t:'Import your current holdings',i:'Pick your broker and download your <b>holdings</b>. Each row becomes an opening buy at your average price, so your cost matches the broker\'s.',
   cols:'Symbol, Qty, Avg price, LTP',need:'Symbol (or Instrument), Qty, and Avg price (or Invested). LTP, Buy date, SL and Target are optional.',
   sample:'Symbol,Qty,Avg price,LTP,Buy date\nRELIANCE,20,1360.50,1442,15-01-2024\nTCS,5,3820,3950,\n',
-  b:{zerodha:['In <b>Kite</b>, open <b>Holdings</b> and tap <b>Download</b>, or in Console go to <b>Portfolio → Holdings → Download</b>.','Here: <b>Positions → Import CSV</b> → choose the file → <b>Import</b>.'],
-   dhan:['In Dhan, open <b>Portfolio → Holdings</b> and download, or use <b>Reports → Holdings</b>.','Save it as CSV if needed, then use <b>Positions → Import CSV</b>.'],
-   groww:['On groww.in, go to <b>profile → Reports → Holdings statement</b> (Stocks).','Save it as CSV and use <b>Positions → Import CSV</b>.'],
-   angel:['In Angel One, open <b>Portfolio → Holdings</b> and download, or use <b>Reports → Holdings</b>.','Save as CSV if needed and use <b>Positions → Import CSV</b>.'],
-   fyers:['In <b>myaccount.fyers.in</b>, go to <b>Reports → Holdings</b> and download.','Use <b>Positions → Import CSV</b>.'],
-   upstox:['In Upstox, open <b>Portfolio → Holdings</b> and download.','Use <b>Positions → Import CSV</b>.'],
-   other:['One row per stock you hold, with its quantity and average price.','Paste the rows or choose the .csv file in <b>Positions → Import CSV</b>.','Not sure of the layout? Download the sample file below.']}},
+  b:{dhan:{s:['In Dhan, open <b>Portfolio → Holdings</b> and download, or get it from <b>Statements &amp; Reports</b>.','Save it as CSV if needed.',PICK+'.']},
+   zerodha:{s:['In <b>Kite</b>, open <b>Holdings</b> and tap <b>Download</b> (or Console → Portfolio → Holdings).',PICK+'.']},
+   groww:{s:['On groww.in, go to <b>profile → Reports → Holdings statement</b> (Stocks).','Save it as CSV.',PICK+'.']},
+   angel:{s:['In Angel One, open <b>Portfolio → Holdings</b> and download, or use <b>Reports → Holdings</b>.','Save as CSV if needed.',PICK+'.']},
+   fyers:{s:['In <b>myaccount.fyers.in</b>, go to <b>Reports → Holdings</b> and download.',PICK+'.']},
+   upstox:{s:['In Upstox, open <b>Portfolio → Holdings</b> and download.',PICK+'.']},
+   other:{s:['One row per stock you hold, with its quantity and average price.',PICK+', or tap <b>Paste rows instead</b>.'],paste:1}}},
  daily:{t:'Import daily figures',i:'Brokers don\'t give this report, so it usually comes from your own Google Sheet (for example, history from before 2023) or a CSV you downloaded from this app.',
   cols:'Date, Current value, Exposure, M2M, Booked P&L, Assets',need:'Date plus at least one of Current value, Exposure, M2M, Booked P&L, Total P&L, Cash or Assets.',
   sample:'Date,Current value,Exposure,M2M,Booked P&L,Assets\n02-01-2023,150000,140000,10000,0,210000\n03-01-2023,151200,140000,11200,0,211200\n',
-  b:{other:['In Google Sheets, select your daily table including the header row and copy it.','Here: <b>Daily report → Import CSV</b> → paste the rows (or choose a .csv file) → <b>Import</b>.','Not sure of the layout? Download the sample file below.']}}};
-let HK='trades';
-function openHelp(k,br){HK=k;const H=HELP[k],list=HB.filter(([id])=>H.b[id]);br=H.b[br]?br:H.b[P().broker]?P().broker:list[0][0];
-  $('hTitle').textContent=H.t;$('hIntro').innerHTML=H.i;$('hBrokers').hidden=list.length<2;
-  $('hBrokers').innerHTML=list.map(([id,n])=>`<button type="button" role="tab" data-hb="${id}" class="${id===br?'on':''}" aria-selected="${id===br}">${n}</button>`).join('');
-  $('hBody').innerHTML=`<ol class="hsteps">${H.b[br].map(x=>`<li>${x}</li>`).join('')}</ol>
-   <div class="hbox"><h4>What the file needs</h4>${H.need}<code class="hcols">${esc(H.cols)}</code>Column names are matched loosely, in any order. Amounts can have ₹ and commas; dates can be 21-12-2026, 2026-12-21 or 21 Dec 2026.
+  b:{other:{s:['In Google Sheets, select your daily table including the header row.','Use <b>File → Download → Comma-separated values (.csv)</b>.',PICK+', or tap <b>Paste rows instead</b>.'],paste:1}}}};
+const IMP={k:'trades',br:null,res:null};
+const bName=id=>(HB.find(x=>x[0]===id)||[])[1]||id;
+function openImp(k,br){IMP.k=k;IMP.br=br||null;IMP.res=null;const H=HELP[k];if(!br&&Object.keys(H.b).length===1)IMP.br=Object.keys(H.b)[0];impRender();if(!$('helpDlg').open)$('helpDlg').showModal()}
+const openHelp=openImp;
+function impRender(){const H=HELP[IMP.k],el=$('hBody');$('hTitle').textContent=H.t;
+  if(!IMP.br){const list=HB.filter(([id])=>H.b[id]),mine=P().broker;
+    el.innerHTML=`<p class="note" style="margin:6px 0 14px">${H.i}</p><div class="btiles">${list.map(([id,n,l],i)=>`<button type="button" class="btile${id===mine?' mine':''}" data-hb="${id}" style="--bt:var(--p${i%6+1})"><i>${l}</i><span>${n}</span>${id===mine?'<small>Your broker</small>':''}</button>`).join('')}</div>`;return}
+  if(IMP.res)return impPreviewRender();
+  const B=H.b[IMP.br],multi=Object.keys(H.b).length>1;
+  el.innerHTML=`${multi?'<button type="button" class="hback" data-hback>← All brokers</button>':''}
+   <div class="bhead"><i style="--bt:var(--p${HB.findIndex(x=>x[0]===IMP.br)%6+1})">${(HB.find(x=>x[0]===IMP.br)||[])[2]||'+'}</i><div><b>${IMP.br==='other'?'From a sheet or another app':'Download it from '+esc(bName(IMP.br))}</b><small>Follow these steps, then choose the file here.</small></div></div>
+   <ol class="bsteps">${B.s.map(x=>`<li><span>${x}</span></li>`).join('')}</ol>${B.n?`<p class="note" style="margin:4px 0 12px">${B.n}</p>`:''}
+   <div class="row" style="justify-content:space-between;margin-top:6px">${multi?'<button type="button" class="btn alt" data-hback>Back</button>':'<span></span>'}<span class="row">${B.paste?'<button type="button" class="btn alt" id="hPaste">Paste rows instead</button>':''}<button type="button" class="btn" id="hChoose">Choose CSV file${IMP.k==='pos'||IMP.k==='daily'?'':'s'}</button></span></div>
+   <details class="hmore"><summary>What the file needs, and tips</summary><div class="hbox">${H.need}<code class="hcols">${esc(H.cols)}</code>Column names are matched loosely, in any order. Title lines above the table are fine. Amounts can have ₹ and commas; dates can be 21-12-2026, 2026-12-21 or 21 Dec 2026.
    <div class="row" style="margin-top:10px"><button type="button" class="btn alt sm" id="hSample">Download a sample file</button></div></div>
-   <div class="hbox"><h4>Tips</h4><ul><li><b>Got an Excel file (.xlsx)?</b> Open it in Excel and use Save As → CSV, or in Google Sheets use File → Download → Comma-separated values (.csv).</li><li>Title lines above the table are fine: the app finds the header row by itself.</li><li>Menu names change now and then. If you can't find it, search your broker's help for “${k==='funds'?'ledger':k==='pos'?'holdings':'tradebook'}”.</li><li>The file is read on your device; it is not uploaded anywhere.</li></ul></div>`;
-  if(!$('helpDlg').open)$('helpDlg').showModal()}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-help]');if(b){e.preventDefault();e.stopPropagation();openHelp(b.dataset.help)}},true);
-$('hBrokers').onclick=e=>{const b=e.target.closest('[data-hb]');if(b)openHelp(HK,b.dataset.hb)};
-$('hBody').addEventListener('click',e=>{if(e.target.id==='hSample')download(`sample-${HK==='pos'?'positions':HK}.csv`,HELP[HK].sample,'text/csv')});
+   <div class="hbox"><ul><li><b>Got an Excel file (.xlsx)?</b> Open it in Excel and use Save As → CSV, or in Google Sheets use File → Download → Comma-separated values (.csv).</li><li>Menu names change now and then. If you can't find it, search your broker's help for “${IMP.k==='funds'?'ledger':IMP.k==='pos'?'holdings':'tradebook'}”.</li><li>Files are read on your device; nothing is uploaded.</li></ul></div></details>`}
+// Check before saving: what will be added, what was matched or left out
+const tKey=t=>[t.date,t.sym,t.side,+t.qty,(+t.price).toFixed(2)].join('|');
+function impPreview(results,replace){IMP.k='trades';IMP.br=IMP.br||'other';IMP.res={results,replace:!!replace};impRender();if(!$('helpDlg').open)$('helpDlg').showModal()}
+function impPlan(){const{results,replace}=IMP.res,all=results.flatMap(r=>r.out),have=new Map();
+  if(!replace)for(const t of P().trades){const k=tKey(t);have.set(k,(have.get(k)||0)+1)}
+  const add=[];let dup=0;for(const t of all){const k=tKey(t),n=have.get(k)||0;if(n){have.set(k,n-1);dup++}else add.push(t)}return{add,dup}}
+function impPreviewRender(){const{results,replace}=IMP.res,{add,dup}=impPlan(),sum=f=>results.reduce((a,r)=>a+f(r),0);
+  const ren=new Map(results.flatMap(r=>[...r.renamed])),unk=[...new Set(results.flatMap(r=>[...r.unknown]))],bad=sum(r=>r.bad.length),fo=sum(r=>r.fo),nd=sum(r=>r.notDone),errs=results.filter(r=>r.err);
+  const ds=add.map(t=>t.date).sort(),syms=new Set(add.map(t=>t.sym)),buys=add.filter(t=>t.side==='BUY').length;
+  const rows=[...add].sort((a,b)=>a.date<b.date?-1:1);
+  $('hBody').innerHTML=`<button type="button" class="hback" data-hback>← Back</button>
+   <div class="pvsum"><b>${add.length}</b> ${add.length===1?'trade':'trades'} to add to <b>${esc(P().name)}</b>${add.length?`: ${buys} ${buys===1?'buy':'buys'} and ${add.length-buys} ${add.length-buys===1?'sell':'sells'} in ${syms.size} ${syms.size===1?'stock':'stocks'}, ${esc(fmtD(ds[0]))} to ${esc(fmtD(ds[ds.length-1]))}`:''}.</div>
+   ${add.length?`<div class="pvlist">${rows.slice(0,8).map(t=>`<div><span class="pill ${t.side}">${t.side}</span><b>${esc(t.sym)}</b><em>${+t.qty} × ${inr(t.price,2)}</em><small>${esc(fmtD(t.date))}</small></div>`).join('')}${rows.length>8?`<p class="note" style="margin:6px 0 0">…and ${rows.length-8} more.</p>`:''}</div>`:''}
+   <ul class="pvnotes">${ren.size?`<li><b>Matched to tickers:</b> ${[...ren].slice(0,6).map(([a,b])=>`${esc(a)} → ${esc(b)}`).join(', ')}${ren.size>6?` and ${ren.size-6} more`:''}.</li>`:''}
+    ${unk.length?`<li class="warn"><b>Not found in the NSE list:</b> ${unk.slice(0,8).map(esc).join(', ')}${unk.length>8?'…':''}. They'll be added as written; you can edit them later.</li>`:''}
+    ${dup?`<li>${dup} already in your journal, left out.</li>`:''}${fo?`<li>${fo} F&amp;O or commodity rows left out.</li>`:''}${nd?`<li>${nd} cancelled or rejected orders left out.</li>`:''}${bad?`<li class="warn">${bad} rows without a date, symbol or quantity skipped.</li>`:''}
+    ${errs.map(r=>`<li class="warn"><b>${esc(r.file||'File')}:</b> ${esc(r.err)}</li>`).join('')}</ul>
+   <label class="row" style="color:var(--ink);gap:8px;flex-wrap:nowrap;align-items:flex-start;margin:4px 0 12px"><input type="checkbox" id="hReplace" ${replace?'checked':''} style="width:auto;min-height:0;margin-top:4px"> Replace this portfolio's ${P().trades.length} existing trades</label>
+   <div class="row" style="justify-content:space-between"><button type="button" class="btn alt" data-hback>Back</button><button type="button" class="btn" id="hDo" ${add.length?'':'disabled'}>Import ${add.length} ${add.length===1?'trade':'trades'}</button></div>`}
+function impCommit(){const{add}=impPlan();if(!add.length)return;dropSample();if(IMP.res.replace)P().trades=[];P().trades.push(...add);save();render();
+  $('csvIn').value='';$('trImpBox').hidden=true;$('helpDlg').close();show('trades');toast(`Imported ${add.length} trades into ${P().name}`)}
+async function impFiles(files){const k=IMP.k,texts=[];for(const f of files){const t=await readCsvFile(f);if(t!=null)texts.push([f.name,t])}if(!texts.length)return;
+  if(k==='trades'){const res=texts.map(([n,t])=>Object.assign(parseTrades(t),{file:n}));if(!res.some(r=>r.out?.length))return toast((res.find(r=>r.err)?.err||'No trades found in the file')+' Open “What the file needs” for help.');
+    res.forEach(r=>{if(!r.out)Object.assign(r,{out:[],bad:[],fo:0,notDone:0,renamed:new Map(),unknown:new Set()})});impPreview(res,false)}
+  else if(k==='funds'){let n=0,sk=0;for(const[,t]of texts){const r=importFunds(t,true);if(r){n+=r.n;sk+=r.skipped}}if(n){$('helpDlg').close();show('funds');toast(`Imported ${n} deposits and withdrawals`+(sk?` (left out ${sk} trade, charge and balance rows)`:''))}}
+  else if(k==='pos'){const dt=new DataTransfer();dt.items.add(files[0]);$('piFile').files=dt.files;openImport('pos');toast('File ready: check the options and tap Import')}
+  else if(k==='daily'){$('helpDlg').close();importDaily(texts[0][1])}}
+$('hBody').addEventListener('click',e=>{const t=e.target;
+  const tile=t.closest('[data-hb]');if(tile){IMP.br=tile.dataset.hb;return impRender()}
+  if(t.closest('[data-hback]')){if(IMP.res)IMP.res=null;else IMP.br=null;return impRender()}
+  if(t.id==='hChoose'){const i=$('hFiles');i.multiple=IMP.k==='trades'||IMP.k==='funds';i.value='';return i.click()}
+  if(t.id==='hPaste'){const box={trades:'trades',funds:'funds',pos:'pos'}[IMP.k];if(box)return openImport(box);$('helpDlg').close();show('daily');$('dlImportBox').hidden=false;return}
+  if(t.id==='hSample')return download(`sample-${IMP.k==='pos'?'positions':IMP.k}.csv`,HELP[IMP.k].sample,'text/csv');
+  if(t.id==='hDo')return impCommit()});
+$('hBody').addEventListener('change',e=>{if(e.target.id==='hReplace'){IMP.res.replace=e.target.checked;impRender()}});
+$('hFiles').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length)impFiles(f)};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-help]');if(b){e.preventDefault();e.stopPropagation();openImp(b.dataset.help)}},true);
 $('hClose').onclick=()=>$('helpDlg').close();$('helpDlg').addEventListener('click',e=>{if(e.target===$('helpDlg'))$('helpDlg').close()});
 
 // ---------- light / dark theme (saved per device) ----------
@@ -2209,10 +2277,10 @@ $('benchCfg').addEventListener('click',e=>{const r=e.target.closest('[data-rmb]'
 $('nb_add').onclick=()=>{const name=$('nb_name').value.trim(),code=$('nb_code').value.trim();if(!name||!/^\d+$/.test(code))return toast('Enter a name and a numeric scheme code');
   const b={id:'c'+uid(),name,code,on:true,custom:true,pinned:true};S.bench.push(b);save();$('nb_name').value='';$('nb_code').value='';resolveBench(b,true).then(()=>{toast('Added '+name);render()}).catch(err=>{toast(err.message);render()})};
 $('navRefresh').onclick=()=>refreshNavs(true);
-$('csvImport').onclick=()=>{if(!$('csvIn').value.trim())return toast('Choose a CSV file or paste the rows');importCSV($('csvIn').value,$('csvReplace').checked);if(!$('csvIn').value)$('trImpBox').hidden=true};
+$('csvImport').onclick=()=>{if(!$('csvIn').value.trim())return toast('Choose a CSV file or paste the rows');importCSV($('csvIn').value,$('csvReplace').checked)};
 $('csvFile').onchange=async e=>{const f=e.target.files[0];if(f){const t=await readCsvFile(f);if(t!=null){$('csvIn').value=t;toast(`Loaded ${f.name}: tap Import`)}e.target.value=''}};
 $('fundFile').onchange=async e=>{const f=e.target.files[0];if(f){const t=await readCsvFile(f);if(t!=null){$('fundCsv').value=t;toast(`Loaded ${f.name}: tap Import`)}e.target.value=''}};
-$('exportCsv').onclick=()=>exportTrades(true);$('tradesCsv').onclick=()=>exportTrades(false);$('closedCsv').onclick=exportClosed;$('posCsv').onclick=exportPositions;$('posImportOpen').onclick=()=>{const b=$('posImportBox');b.hidden=!b.hidden;if(!$('piDate').value)$('piDate').value=today();if(!b.hidden)b.scrollIntoView({block:'nearest'})};
+$('exportCsv').onclick=()=>exportTrades(true);$('tradesCsv').onclick=()=>exportTrades(false);$('closedCsv').onclick=exportClosed;$('posCsv').onclick=exportPositions;$('posImportOpen').onclick=()=>openImp('pos');
 $('piImport').onclick=async()=>{const f=$('piFile').files[0];const txt=f?await readCsvFile(f):$('piPaste').value;if(txt==null)return;if(!txt.trim())return toast('Choose a CSV file or paste the rows');importPositions(txt)};$('fundCsvOut').onclick=exportFunds;$('ledgerCsv').onclick=exportLedger;$('statsCsv').onclick=exportStats;
 $('gdCopy').onclick=driveCopyScript;$('accSend').onclick=accSend;$('accVerify').onclick=accVerify;$('accCode').onkeydown=e=>{if(e.key==='Enter')accVerify()};$('accEmail').onkeydown=e=>{if(e.key==='Enter')accSend()};
 $('accOutBtn').onclick=accSignOut;$('accSyncNow').onclick=async()=>{if(!needPro('Cloud sync'))return;if(!vaultOk()&&!await vaultEnsure())return renderAccount();await cloudReconcile();await cloudPush(true);toast('Synced')};
