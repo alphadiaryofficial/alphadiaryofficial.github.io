@@ -22,7 +22,7 @@ window.APP_CONFIG = {
 
   // Live prices for everyone: the "Publish to web" CSV link of your copy of live-prices-sheet.xlsx
   // (Prices tab, ends in output=csv). Every device uses it until someone connects their own sheet in Settings.
-  pricesSheetUrl: '',
+  pricesSheetUrl: 'https://docs.google.com/spreadsheets/d/1fYc5epHyCApQpeQlceqPjfbijf3Knfp7va355Mx78To/edit',
 
   // Shown on the plans card and paywalls
   supportEmail: 'alphadiary.official@gmail.com',
