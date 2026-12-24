@@ -1,4 +1,4 @@
-// Card facts for the trip planner. Read docs/TRIP-PLANNER.md before editing.
+// Card facts for the trip planner. Read README.md before editing.
 //
 // All reward figures are rupees back per ₹100 (%), after applying the point value in `pv`.
 //   fx      forex markup in %, before 18% GST. fxOk:false = we could not confirm it, so the usual 3.5% is assumed.

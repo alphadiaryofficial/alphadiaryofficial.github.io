@@ -1,4 +1,4 @@
-// Destination facts for "How to go". Read docs/TRIP-PLANNER.md before editing.
+// Destination facts for "How to go". Read README.md before editing.
 // Money is rupees per person: [low, high]. `day` = shared room, food and local transport. `tours` = the whole trip.
 // `direct` = arrival city for each Indian city reported to have a non-stop flight. Airlines change these often.
 {
