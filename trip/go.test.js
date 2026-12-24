@@ -65,3 +65,9 @@ test('short trains come first, and a place without an airport uses buses', () =>
   assert.deepEqual(w('ladakh', 'Jaipur').map(x => x.id), ['hub-Delhi', 'stop']); assert.deepEqual(w('meghalaya', 'Kolkata').map(x => x.id), ['direct', 'train']);
   assert.match(G.days(P('ladakh'), t(), 'Leh')[1], /Rest/);
 });
+test('the comparison filter combines place and budget', () => {
+  const rows = [{ x: { india: true }, t: [10, 20] }, { x: { india: true }, t: [10, 50] }, { x: {}, t: [10, 30] }, { x: {}, t: [40, 60] }], n = (...a) => G.shown(rows, ...a).map(r => rows.indexOf(r));
+  assert.deepEqual(n('all', false, 30), [0, 1, 2, 3]); assert.deepEqual(n('india', false, 30), [0, 1]); assert.deepEqual(n('abroad', false, 30), [2, 3]);
+  assert.deepEqual(n('all', true, 30), [0, 2]); assert.deepEqual(n('india', true, 30), [0]); assert.deepEqual(n('all', true, 5), []);
+  assert.deepEqual(n('all', true, 0), [0, 1, 2, 3]);   // no budget typed, so nothing to filter by
+});

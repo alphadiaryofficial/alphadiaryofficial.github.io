@@ -32,6 +32,8 @@ function cost(place, t, way) {
   return { parts, total: both(i => parts.reduce((a, p) => a + p[1][i], 0)) };
 }
 const fits = (total, budget) => !budget ? '' : budget >= total[1] ? 'yes' : budget >= total[0] ? 'tight' : 'no';
+// Which places the comparison list shows. `where` is 'all', 'india' or 'abroad'. `fit` keeps only places whose high estimate is within budget.
+const shown = (rows, where, fit, budget) => rows.filter(r => (where === 'all' || !!r.x.india === (where === 'india')) && (!fit || !budget || fits(r.t, budget) === 'yes'));
 // The trip's last day is start + days - 1.
 function warnings(place, t) {
   const end = add(t.date, t.days - 1), out = place.avoid.filter(([a, b]) => t.date <= b && end >= a).map(x => x[2]), m = +t.date.slice(5, 7);
@@ -55,6 +57,6 @@ function steps(place, t, today) {
     [t.date, place.india ? 'Set off' : 'Fly']].sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
 }
 const searchLink = (from, to, t) => 'https://www.google.com/travel/flights?q=' + encodeURIComponent(`Flights from ${from} to ${to} on ${t.date} through ${add(t.date, t.days - 1)}`);
-const out = { ways, cost, fits, warnings, days, steps, searchLink, add };
+const out = { ways, cost, fits, shown, warnings, days, steps, searchLink, add };
 if (typeof module !== 'undefined') module.exports = out; else window.TripGo = out;
 }
