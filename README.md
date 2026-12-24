@@ -30,3 +30,7 @@ journal syncs across devices, new accounts get a free trial, and Pro plans are
 paid through Razorpay. It stays a free personal tool until you fill in
 `config.js`. Setup steps, costs and things to check before charging money are in
 [docs/SELLING-SETUP.md](docs/SELLING-SETUP.md).
+
+## Trip and card planner
+
+A separate page in `trip/` that shows how to reach a place, what it may cost and which credit card should pay for each booking. It does not touch the journal's data. See [docs/TRIP-PLANNER.md](docs/TRIP-PLANNER.md).
