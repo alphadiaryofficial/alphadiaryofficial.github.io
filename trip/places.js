@@ -4,6 +4,7 @@
 // Optional: `note` = warning always shown, `docs` = replaces the passport step.
 // Within India: `india: true`, `home` = the listed city that is already there, `train` = { city: [hours, low, high return fare, note] }.
 // A train with a note ('' counts) has a fare that is our own rough estimate.
+// `bus` = same as `train`, for a place with no useful airport. `via` = [city, hours, return bus fare] for everyone else going there.
 // `direct` = arrival city for each Indian city reported to have a non-stop flight. Airlines change these often.
 {
 const CHECKED = '2026-12-24';
@@ -133,6 +134,33 @@ const PLACES = [
     visa: () => ({ fee: 0, name: 'No permit needed for the main islands', how: 'Indians need no permit for Port Blair, Havelock, Neil or Baratang. Carry the original ID that matches your ferry ticket. Tribal reserves and the Nicobar Islands are closed to tourists.', link: 'https://www.andamantourism.gov.in/', lead: 0 }),
     avoid: [], plan: { 'Port Blair': ['Early ferry to Havelock, Radhanagar beach', 'Havelock: snorkelling or scuba at Elephant Beach', 'Ferry to Neil Island, Laxmanpur beach', 'Back to Port Blair, Cellular Jail', 'Ross and North Bay islands', 'Baratang limestone caves'] },
     save: 'Use the government ferry, about ₹460 to ₹920, instead of private ones at ₹1,050 to ₹3,500. Book ferries before hotels, because seats run out.' },
+  { id: 'rajasthan', name: 'Rajasthan', hub: 'Jaipur', india: true, home: 'Jaipur', fare: [7500, 16000], day: [2200, 4000], tours: [3500, 7500], best: [10, 11, 12, 1, 2, 3],
+    direct: all('Jaipur', 'Delhi', 'Mumbai', 'Bengaluru', 'Hyderabad', 'Chennai', 'Ahmedabad'),
+    train: { Delhi: [4, 2600, 4500, ''] }, docs: PHOTO_ID,
+    visa: () => ({ fee: 0, name: 'No permit needed', how: 'Carry an original photo ID for trains, hotels and the desert camp.', link: 'https://www.tourism.rajasthan.gov.in/', lead: 0 }),
+    avoid: [], plan: { Jaipur: ['Amber Fort, City Palace and Hawa Mahal', 'Early train to Jodhpur, Mehrangarh Fort', 'Jaisalmer Fort and havelis, overnight train to Jaipur', 'Desert camp in the Jaisalmer dunes', 'Udaipur: City Palace and Lake Pichola', 'Pushkar and Ajmer'] },
+    save: 'Travel between cities by overnight train, which also saves a hotel night. A desert camp costs about ₹3,000 to ₹7,000 for two, with dinner.' },
+  { id: 'himachal', name: 'Himachal (Manali)', hub: 'Manali', india: true, fare: [5000, 14000], day: [1800, 3500], tours: [2000, 5000], best: [3, 4, 5, 6, 10, 11, 12, 1],
+    direct: {}, bus: { Delhi: [13, 2400, 5000], Chandigarh: [8, 1400, 2400] }, via: ['Delhi', 13, 3500], docs: PHOTO_ID,
+    note: 'Snow can close the Atal Tunnel, Rohtang and other high roads at short notice, as it did in early December 2026. Direct Delhi to Kullu flights were reported to have stopped. Check local road notices each morning.',
+    visa: () => ({ fee: 0, name: 'No permit needed for Manali', how: 'Carry an original photo ID. Private vehicles usually need a paid online permit for Rohtang Pass, which closes in winter.', link: 'https://himachaltourism.gov.in/', lead: 0 }),
+    avoid: [['2027-07-01', '2027-09-15', 'This is the monsoon. Landslides often block hill roads, so keep spare days.']],
+    plan: { Manali: ['Hadimba Temple, Old Manali and Vashisht springs', 'Solang Valley, and Sissu if the tunnel is open', 'Naggar Castle and Kullu', 'Kasol and Manikaran', 'Jogini Falls walk and a café day', 'Bus to Shimla: Mall Road and the Ridge'] },
+    save: 'Take the overnight state Volvo bus and save a hotel night. For Shimla, plan a separate trip or add two days.' },
+  { id: 'ladakh', name: 'Ladakh', hub: 'Leh', india: true, fare: [9500, 24000], day: [2000, 4000], tours: [8000, 13000], best: [5, 6, 7, 8, 9],
+    direct: all('Leh', 'Delhi', 'Chandigarh'), docs: PHOTO_ID,
+    note: 'Leh is about 3,500 metres high, and altitude sickness can be serious. Rest for the first two days before going higher. Speak to a doctor first if you are pregnant or have heart or lung problems. Six or seven days is safer than five.',
+    visa: () => ({ fee: 600, name: 'Environment fee, about ₹600', how: 'Pay online or in Leh and carry the receipt for Nubra and Pangong. Guides disagree on whether Indians still need an Inner Line Permit too, so check the official permit site before you go.', link: 'https://www.lahdclehpermit.in/', lead: 0 }),
+    avoid: [['2026-12-01', '2027-03-31', 'Winter in Ladakh is extremely cold. Many hotels close, and snow can cancel flights and block roads.']],
+    plan: { Leh: ['Rest day: short walk to Leh market and Shanti Stupa', 'Easy drive: Magnetic Hill, Sangam and Alchi', 'Nubra Valley over Khardung La, long day', 'Pangong Lake, long day', 'Thiksey and Hemis monasteries', 'Spare day for weather'] },
+    save: 'Join a shared taxi tour. One operator lists 3 days in Nubra and Pangong at ₹7,640 a person. Flights are usually cheapest from Delhi.' },
+  { id: 'meghalaya', name: 'Meghalaya', hub: 'Guwahati', india: true, home: 'Guwahati', fare: [8500, 20000], day: [2200, 4300], tours: [1500, 4000], best: [10, 11, 12, 1, 2, 3, 4],
+    direct: all('Guwahati', 'Delhi', 'Mumbai', 'Bengaluru', 'Chennai', 'Kolkata', 'Ahmedabad'),
+    train: { Kolkata: [14, 4900, 6300] }, docs: PHOTO_ID,
+    note: 'Landslides closed parts of the Shillong to Dawki road in 2026. It reopened in August, with a night closure from 10 pm to 5 am still reported. Taxi unions have also objected to outside taxis beyond Shillong, so ask your driver first.',
+    visa: () => ({ fee: 0, name: 'No permit needed for Indians', how: 'Carry an original photo ID. Hotels and checkpoints may ask you to register.', link: 'https://www.meghalayatourism.in/', lead: 0 }),
+    avoid: [], plan: { Guwahati: ['Drive to Shillong, Umiam Lake on the way', 'Sohra: Nohkalikai Falls and Mawsmai Cave', 'Dawki river boats and Mawlynnong village', 'Double-decker root bridge trek at Nongriat', 'Laitlum canyon and Shillong cafés', 'Kamakhya Temple and the Brahmaputra in Guwahati'] },
+    save: 'Share one cab for the whole trip, about ₹3,000 to ₹4,500 a day. The bus from Guwahati to Shillong starts near ₹200.' },
 ];
 // Nearest big airports by land, with rough train or road hours and a rough one-way fare per person.
 const NEAR = { Pune: [['Mumbai', 4, 500]], Jaipur: [['Delhi', 5, 700]], Lucknow: [['Delhi', 7, 1000]], Chandigarh: [['Delhi', 4, 700]], Ahmedabad: [['Mumbai', 7, 1000]], Chennai: [['Bengaluru', 6, 800]], Bengaluru: [['Chennai', 6, 800]], Hyderabad: [['Bengaluru', 9, 1200]], Kochi: [['Bengaluru', 11, 1200]], Bhubaneswar: [['Kolkata', 7, 900]], Patna: [['Kolkata', 8, 1000]], Indore: [['Mumbai', 12, 1200]], Goa: [['Mumbai', 9, 1200]], Mumbai: [], Delhi: [], Kolkata: [], Guwahati: [], Coimbatore: [['Bengaluru', 7, 900]] };

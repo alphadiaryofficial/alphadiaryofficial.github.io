@@ -52,7 +52,16 @@ test('trips within India: trains, locals, no passport or forex steps', () => {
   assert.deepEqual(G.cost(P('goa'), t(), G.ways(P('goa'), 'Goa', NEAR, 4)[0]).parts[0][1], [0, 0]);
   assert.deepEqual(G.cost(P('kerala'), t(), G.ways(P('kerala'), 'Coimbatore', NEAR, 4)[0]).parts[0][1], [400, 1600]);
   for (const p of PLACES.filter(p => p.india)) {
-    assert.doesNotMatch(G.steps(p, t(), '2026-12-24').map(x => x[1]).join('|'), /passport|foreign|Apply/i); assert.equal(p.visa('2027-03-03', 5).fee, 0);
+    assert.doesNotMatch(G.steps(p, t(), '2026-12-24').map(x => x[1]).join('|'), /passport|foreign|Apply/i); assert.ok(p.visa('2027-03-03', 5).fee <= 600);
     for (const c in p.train || {}) assert.ok(c in NEAR && p.train[c][1] <= p.train[c][2], c);
   }
+});
+test('short trains come first, and a place without an airport uses buses', () => {
+  const w = (id, from) => G.ways(P(id), from, NEAR, 4);
+  assert.deepEqual(w('rajasthan', 'Delhi').map(x => x.id), ['train', 'direct']); assert.deepEqual(w('rajasthan', 'Jaipur').map(x => x.id), ['local']);
+  assert.deepEqual(w('himachal', 'Delhi').map(x => x.id), ['bus']); assert.deepEqual(w('himachal', 'Mumbai').map(x => x.id), ['via']);
+  assert.deepEqual(G.cost(P('himachal'), t(), w('himachal', 'Mumbai')[0]).parts[0][1], [8500, 17500]);
+  assert.deepEqual(G.cost(P('himachal'), t(), w('himachal', 'Delhi')[0]).parts[0][1], [2400, 5000]);
+  assert.deepEqual(w('ladakh', 'Jaipur').map(x => x.id), ['hub-Delhi', 'stop']); assert.deepEqual(w('meghalaya', 'Kolkata').map(x => x.id), ['direct', 'train']);
+  assert.match(G.days(P('ladakh'), t(), 'Leh')[1], /Rest/);
 });

@@ -30,7 +30,7 @@ Take facts from banks' own pages. Comparison sites are useful for spotting chang
 - Cost ranges are estimates. The "More comfort" and solo multipliers in `go.js`, the tour costs and the train times and fares are our own rough figures.
 - Figures checked least well so far: Nepal and Maldives daily costs, Mauritius and Philippines routes, and the Dubai visa price. Oman and Georgia were left out because no reliable fares, routes or daily costs were found.
 - IndiGo stopped flying to Almaty, Baku, Tbilisi, Tashkent and Ho Chi Minh City in 2026. Check whether it returns.
-- Places within India set `india: true`, which adds trains, drops passport and forex steps, and leaves spending abroad at zero in the card view. Fares are one range for the whole country, so nearby cities usually pay less. Recheck Kashmir's closures often.
+- Places within India set `india: true`, which adds trains, drops passport and forex steps, and leaves spending abroad at zero in the card view. Fares are one range for the whole country, so nearby cities usually pay less. Recheck the notes for Kashmir, Himachal, Ladakh and Meghalaya often, because closures change.
 - To add a place, copy an entry in `PLACES`. It needs a day plan for its `hub` and for every arrival city in `direct`; the tests check this.
 
 ## What it assumes
