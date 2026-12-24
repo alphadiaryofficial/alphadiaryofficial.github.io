@@ -31,3 +31,17 @@ test('warnings follow the dates', () => {
 test('the day plan is as long as the trip', () => { for (const p of PLACES) for (const n of [2, 5, 10]) assert.equal(G.days(p, t({ days: n }), p.hub).length, n); });
 test('steps are in date order and never in the past', () => { for (const p of PLACES) { const s = G.steps(p, t({ date: '2026-12-28' }), '2026-12-24').map(x => x[0]); assert.deepEqual(s, [...s].sort()); assert.ok(s[0] >= '2026-12-24'); } });
 test('dates cross months and leap days', () => { assert.equal(G.add('2028-02-28', 1), '2028-02-29'); assert.equal(G.add('2027-01-01', -1), '2026-12-31'); });
+test('nightly fees follow the number of nights', () => {
+  assert.equal(P('bhutan').visa('2027-03-03', 5).fee, 4800); assert.equal(P('bhutan').visa('2027-03-03', 2).fee, 1200);
+  assert.equal(G.cost(P('bhutan'), t({ days: 6 })).parts[3][1][0], 6000);
+  for (const p of PLACES) for (const n of [2, 5, 14]) assert.ok(Number.isFinite(p.visa('2027-03-03', n).fee), p.id);
+});
+test('steps match each country\'s rules', () => {
+  const s = id => G.steps(P(id), t(), '2026-12-24').map(x => x[1]).join('|');
+  assert.match(s('nepal'), /voter ID/); assert.doesNotMatch(s('nepal'), /Apply|arrival form/);
+  assert.match(s('singapore'), /Apply.*arrival form/); assert.match(s('thailand'), /arrival form/); assert.doesNotMatch(s('dubai'), /arrival form/);
+});
+test('ids are unique and notes always show', () => {
+  assert.equal(new Set(PLACES.map(p => p.id)).size, PLACES.length);
+  for (const p of PLACES) if (p.note) assert.equal(G.warnings(p, t())[0], p.note);
+});

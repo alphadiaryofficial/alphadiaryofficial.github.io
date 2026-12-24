@@ -20,7 +20,7 @@ function cost(place, t, way) {
     ['Flights and getting to the airport', way && way.typed ? [way.typed + land, way.typed + land] : both(i => place.fare[i] + land)],
     ['Hotel, food and local travel', both(i => Math.round(place.day[i] * t.days * k))],
     ['Sights and tours', place.tours],
-    ['Visa and entry fees', both(() => place.visa(t.date).fee)],
+    ['Visa and entry fees', both(() => place.visa(t.date, t.days).fee)],
     ['SIM and travel insurance', [800, 1500]]];
   return { parts, total: both(i => parts.reduce((a, p) => a + p[1][i], 0)) };
 }
@@ -29,6 +29,7 @@ const fits = (total, budget) => !budget ? '' : budget >= total[1] ? 'yes' : budg
 function warnings(place, t) {
   const end = add(t.date, t.days - 1), out = place.avoid.filter(([a, b]) => t.date <= b && end >= a).map(x => x[2]), m = +t.date.slice(5, 7);
   if (!place.best.includes(m)) out.push(`${place.name} is usually better in other months. Expect rain, heat or crowds.`);
+  if (place.note) out.unshift(place.note);
   return out;
 }
 function days(place, t, arrive) {
@@ -36,14 +37,14 @@ function days(place, t, arrive) {
   return [`Arrive in ${arrive}, check in, easy evening`, ...Array.from({ length: n }, (_, i) => ideas[i] || 'Free day'), 'Last shopping, fly home'].slice(0, t.days);
 }
 function steps(place, t, today) {
-  const v = place.visa(t.date), at = n => { const d = add(t.date, -n); return d < today ? today : d; };
+  const v = place.visa(t.date, t.days), at = n => { const d = add(t.date, -n); return d < today ? today : d; };
   return [
-    [today, 'Check every passport is valid for 6 months after you land'],
+    [today, place.docs || 'Check every passport is valid for 6 months after you land'],
     [today, 'Compare fares, then book the flights'],
-    ...(v.lead > 3 ? [[at(v.lead), `Apply for your entry approval. ${v.name}`]] : []),
+    ...(v.lead ? [[at(v.lead), `Apply for your entry approval. ${v.name}`]] : []),
     [at(14), 'Book hotels with free cancellation, and tours as a group'],
     [at(7), 'Buy travel insurance and switch on foreign use for the cards you’ll carry'],
-    ...(v.lead <= 3 ? [[at(3), 'Fill in the free arrival card']] : []),
+    ...(v.card ? [[at(3), 'Fill in the free arrival form']] : []),
     [t.date, 'Fly']].sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
 }
 const searchLink = (from, to, t) => 'https://www.google.com/travel/flights?q=' + encodeURIComponent(`Flights from ${from} to ${to} on ${t.date} through ${add(t.date, t.days - 1)}`);

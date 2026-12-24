@@ -25,9 +25,11 @@ Take facts from banks' own pages. Comparison sites are useful for spotting chang
 
 ## Keeping destinations right
 
-- Recheck visa rules on each country's official site at least once a month, and update `CHECKED` in `places.js`. `visa` is a function of the travel date, so a rule that changes on a known day can be entered ahead (see Malaysia).
+- Recheck visa rules on each country's official site at least once a month, and update `CHECKED` in `places.js`. `visa` is a function of the travel date and trip length, so a rule that changes on a known day can be entered ahead (see Malaysia).
 - `direct` lists reported non-stop routes. They came from news and travel guides, so confirm them against airline schedules.
 - Cost ranges are estimates. The "More comfort" and solo multipliers in `go.js`, the tour costs and the train times and fares are our own rough figures.
+- Figures checked least well so far: Nepal and Maldives daily costs, Mauritius and Philippines routes, and the Dubai visa price. Oman and Georgia were left out because no reliable fares, routes or daily costs were found.
+- IndiGo stopped flying to Almaty, Baku, Tbilisi, Tashkent and Ho Chi Minh City in 2026. Check whether it returns.
 - To add a place, copy an entry in `PLACES`. It needs a day plan for its `hub` and for every arrival city in `direct`; the tests check this.
 
 ## What it assumes
