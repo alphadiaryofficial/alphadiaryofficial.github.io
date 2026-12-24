@@ -2,10 +2,13 @@
 // Money is rupees per person: [low, high]. `day` = shared room, food and local transport. `tours` = the whole trip.
 // `visa(date, days)` returns the fee per person for the trip. `lead` = days before travel to apply, 0 if nothing to apply for. `card` = free arrival form to fill in.
 // Optional: `note` = warning always shown, `docs` = replaces the passport step.
+// Within India: `india: true`, `home` = the listed city that is already there, `train` = { city: [hours, low, high return fare, note] }.
+// A train with a note ('' counts) has a fare that is our own rough estimate.
 // `direct` = arrival city for each Indian city reported to have a non-stop flight. Airlines change these often.
 {
 const CHECKED = '2026-12-24';
 const all = (city, ...from) => Object.fromEntries(from.map(f => [f, city]));
+const PHOTO_ID = 'Check everyone has an original government photo ID, such as Aadhaar or voter ID';
 const PLACES = [
   { id: 'vietnam', name: 'Vietnam', hub: 'Hanoi', fare: [20000, 26000], day: [2500, 4000], tours: [6000, 8000], best: [2, 3, 4, 10, 11],
     direct: { ...all('Hanoi', 'Delhi', 'Mumbai', 'Kolkata', 'Ahmedabad'), ...all('Ho Chi Minh City', 'Bengaluru', 'Hyderabad') },
@@ -103,6 +106,33 @@ const PLACES = [
     avoid: [['2027-04-29', '2027-05-05', 'Golden Week falls in your dates. Trains, hotels and sights are at their busiest and dearest.']],
     plan: { Tokyo: ['Asakusa, Ueno and Akihabara', 'Shibuya, Harajuku and Meiji Shrine', 'Mount Fuji or Hakone day trip', 'Kamakura and Enoshima', 'Nikko temples day trip', 'teamLab, Odaiba and shopping'] },
     save: 'Stay around Tokyo on a short trip. A return bullet train to Kyoto alone costs well over ₹15,000.' },
+  // ---- Within India ----
+  { id: 'goa', name: 'Goa', hub: 'Goa', india: true, home: 'Goa', fare: [7000, 15000], day: [2200, 4300], tours: [1500, 4000], best: [11, 12, 1, 2, 3],
+    direct: all('Goa', 'Delhi', 'Mumbai', 'Bengaluru', 'Hyderabad', 'Chennai', 'Kolkata', 'Ahmedabad', 'Pune', 'Jaipur', 'Lucknow'),
+    train: { Mumbai: [11, 920, 2400] }, docs: PHOTO_ID,
+    visa: () => ({ fee: 0, name: 'No permit needed', how: 'Carry an original photo ID for flights and hotels. Goa has two airports: Mopa in the north and Dabolim in the south. Choose the one nearer your hotel.', link: 'https://goatourism.gov.in/', lead: 0 }),
+    avoid: [['2026-12-24', '2027-01-02', 'Christmas and New Year week is Goa’s most expensive time for flights and hotels.']],
+    plan: { Goa: ['North: Anjuna, Vagator and Chapora Fort', 'Old Goa churches and Fontainhas in Panaji', 'South: Palolem and Cabo de Rama', 'Dudhsagar Falls or a spice farm', 'Divar or Chorao island by free ferry', 'Water sports or a quiet beach day'] },
+    save: 'Take the overnight train from Mumbai and share scooters, about ₹500 to ₹800 a day each in season.' },
+  { id: 'kashmir', name: 'Kashmir', hub: 'Srinagar', india: true, fare: [8500, 24000], day: [2300, 4600], tours: [3000, 6000], best: [12, 1, 2, 3, 4, 5, 6, 9, 10],
+    direct: all('Srinagar', 'Delhi', 'Mumbai', 'Bengaluru', 'Hyderabad', 'Chandigarh', 'Kolkata', 'Ahmedabad'),
+    train: { Delhi: [13, 4000, 7000, 'Change at Jammu Tawi or Katra. No direct train was running when we checked.'] }, docs: PHOTO_ID,
+    note: 'Some places near Pahalgam, including Baisaran and Chandanwari, were reported closed by order until at least 31 December 2026. Srinagar, Gulmarg, Pahalgam town and Sonamarg were reported open. Check official notices just before you book and again before you travel.',
+    visa: () => ({ fee: 0, name: 'No permit needed for the main places', how: 'Carry an original photo ID for checks. Snow can close roads and delay flights in winter, so keep a spare day. Prepaid SIMs from other states may not work there, so ask your operator.', link: 'https://www.jktourism.jk.gov.in/', lead: 0 }),
+    avoid: [], plan: { Srinagar: ['Dal Lake shikara and the Mughal gardens', 'Gulmarg and the gondola', 'Pahalgam: Betaab and Aru valleys', 'Sonamarg day trip', 'Old Srinagar: Jamia Masjid and Khanqah', 'Tulip garden in spring, or a houseboat stay'] },
+    save: 'Share one cab between four and book the gondola only on its official site. Both stages cost about ₹1,700 to ₹2,000.' },
+  { id: 'kerala', name: 'Kerala', hub: 'Kochi', india: true, home: 'Kochi', fare: [9000, 23000], day: [2000, 3500], tours: [3500, 7000], best: [9, 10, 11, 12, 1, 2, 3],
+    direct: all('Kochi', 'Delhi', 'Mumbai', 'Bengaluru', 'Chennai', 'Hyderabad', 'Kolkata', 'Pune', 'Ahmedabad'),
+    train: { Bengaluru: [9, 1500, 3400], Chennai: [12, 900, 2600, ''], Coimbatore: [4, 400, 1600, ''] }, docs: PHOTO_ID,
+    visa: () => ({ fee: 0, name: 'No permit needed', how: 'Carry an original photo ID for flights, trains, hotels and houseboats.', link: 'https://www.keralatourism.org/', lead: 0 }),
+    avoid: [], plan: { Kochi: ['Drive to Munnar, waterfalls on the way', 'Munnar tea estates and Eravikulam park', 'Alleppey houseboat or day cruise', 'Fort Kochi, Mattancherry and Kathakali', 'Thekkady: Periyar lake and spice gardens', 'Marari or Varkala beach'] },
+    save: 'Share one houseboat between four. A basic one-bedroom boat starts near ₹9,500 a night, and the public ferry through the backwaters costs very little.' },
+  { id: 'andaman', name: 'Andamans', hub: 'Port Blair', india: true, fare: [12000, 25000], day: [2200, 4500], tours: [5000, 9000], best: [11, 12, 1, 2, 3, 4],
+    direct: all('Port Blair', 'Chennai', 'Kolkata', 'Delhi', 'Mumbai', 'Bengaluru', 'Hyderabad'),
+    docs: PHOTO_ID,
+    visa: () => ({ fee: 0, name: 'No permit needed for the main islands', how: 'Indians need no permit for Port Blair, Havelock, Neil or Baratang. Carry the original ID that matches your ferry ticket. Tribal reserves and the Nicobar Islands are closed to tourists.', link: 'https://www.andamantourism.gov.in/', lead: 0 }),
+    avoid: [], plan: { 'Port Blair': ['Early ferry to Havelock, Radhanagar beach', 'Havelock: snorkelling or scuba at Elephant Beach', 'Ferry to Neil Island, Laxmanpur beach', 'Back to Port Blair, Cellular Jail', 'Ross and North Bay islands', 'Baratang limestone caves'] },
+    save: 'Use the government ferry, about ₹460 to ₹920, instead of private ones at ₹1,050 to ₹3,500. Book ferries before hotels, because seats run out.' },
 ];
 // Nearest big airports by land, with rough train or road hours and a rough one-way fare per person.
 const NEAR = { Pune: [['Mumbai', 4, 500]], Jaipur: [['Delhi', 5, 700]], Lucknow: [['Delhi', 7, 1000]], Chandigarh: [['Delhi', 4, 700]], Ahmedabad: [['Mumbai', 7, 1000]], Chennai: [['Bengaluru', 6, 800]], Bengaluru: [['Chennai', 6, 800]], Hyderabad: [['Bengaluru', 9, 1200]], Kochi: [['Bengaluru', 11, 1200]], Bhubaneswar: [['Kolkata', 7, 900]], Patna: [['Kolkata', 8, 1000]], Indore: [['Mumbai', 12, 1200]], Goa: [['Mumbai', 9, 1200]], Mumbai: [], Delhi: [], Kolkata: [], Guwahati: [], Coimbatore: [['Bengaluru', 7, 900]] };

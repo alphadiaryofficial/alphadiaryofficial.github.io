@@ -61,7 +61,7 @@ select{font:inherit;width:100%;min-height:44px;padding:8px 10px;border:1px solid
 <section class="band"><div class="in"><div id="gwarn"></div><h2>Ways to get there</h2><p class="s">Open the live search, then type the return fare you find to compare the ways properly.</p><div id="gways"></div></div></section>
 <section class="band tint"><div class="in two"><div><h2>What it may cost</h2><p class="s">Per person. Ranges are estimates from travel guides, not quotes.</p><div id="gcost"></div></div>
  <div><h2>Where your budget can take you</h2><p class="s">Same dates, days and style. Tap a place to switch.</p><div id="gcmp"></div></div></div></section>
-<section class="band"><div class="in two"><div><h2>Visa and entry</h2><p class="s">For Indian passport holders on holiday.</p><div id="gvisa"></div><h2 style="margin-top:32px">What to do, and when</h2><ol class="plain" id="gsteps"></ol></div>
+<section class="band"><div class="in two"><div><h2 id="gvtitle">Visa and entry</h2><p class="s">For Indian citizens on holiday.</p><div id="gvisa"></div><h2 style="margin-top:32px">What to do, and when</h2><ol class="plain" id="gsteps"></ol></div>
  <div><h2>Day plan</h2><ol class="plain" id="gdays"></ol><p id="gsave"></p><button class="go" id="gocards">Choose cards for this trip</button></div></div></section>
 <section class="band tint"><div class="in"><p class="s" id="gfoot"></p></div></section>
 </main>
@@ -175,7 +175,7 @@ const isDate = d => /^\d{4}-\d\d-\d\d$/.test(d) && !isNaN(new Date(d + 'T00:00')
 const gclean = d => ({ from: d.from in NEAR ? d.from : 'Delhi', to: PLACES.some(p => p.id === d.to) ? d.to : 'vietnam', date: isDate(d.date) && d.date >= today() ? d.date : G.add(today(), 70), days: Math.min(14, Math.max(2, num(d.days) || 5)), people: Math.max(1, num(d.people, 9) || 4), budget: num(d.budget ?? 50000), style: d.style === 'comfort' ? 'comfort' : 'budget', fares: d.fares && typeof d.fares === 'object' ? d.fares : {} });
 let T = gclean({}); try { T = gclean(JSON.parse(localStorage.getItem(GKEY)) || {}); } catch {}
 const opt = (v, l) => `<option value="${esc(v)}">${esc(l)}</option>`;
-$('g-from').innerHTML = Object.keys(NEAR).sort().map(c => opt(c, c)).join(''); $('g-to').innerHTML = [...PLACES].sort((a, b) => a.name.localeCompare(b.name)).map(p => opt(p.id, p.name)).join('');
+$('g-from').innerHTML = Object.keys(NEAR).sort().map(c => opt(c, c)).join(''); $('g-to').innerHTML = [['Within India', 1], ['Abroad', 0]].map(([l, i]) => `<optgroup label="${l}">${PLACES.filter(p => !!p.india === !!i).sort((a, b) => a.name.localeCompare(b.name)).map(p => opt(p.id, p.name)).join('')}</optgroup>`).join('');
 const GF = ['from', 'to', 'date', 'days', 'people', 'budget', 'style'], gfill = () => { for (const k of GF) $('g-' + k).value = T[k]; $('g-date').min = today(); };
 const typed = p => { const o = {}, pre = `${T.from}|${p.id}|`; for (const [k, v] of Object.entries(T.fares)) if (k.startsWith(pre)) o[k.slice(pre.length)] = num(v); return o; };
 const waysTo = p => G.ways(p, T.from, NEAR, T.people, typed(p)), chosen = w => w.find(x => x.cheapest) || w[0];
@@ -185,19 +185,20 @@ function gresults() {
   $('gtitle').textContent = `How to go from ${T.from} to ${p.name}`; $('glead').textContent = `${nice(T.date)} to ${nice(end, 1)}, ${T.days} days.`;
   $('gsum').innerHTML = `<div><span>Likely cost per person</span><div class="big" style="font-size:clamp(36px,6vw,62px)">${range(c.total)}</div></div><div><span>For ${T.people}</span><b>${range(c.total.map(x => x * T.people))}</b></div>${T.budget ? `<div><span>Your ${rs(T.budget)} each</span><b>${FIT[G.fits(c.total, T.budget)]}</b></div>` : ''}`;
   $('gwarn').innerHTML = G.warnings(p, T).map(x => `<p class="warn">${esc(x)}</p>`).join('');
-  $('gcost').innerHTML = c.parts.map(([n, r]) => `<div class="row"><span>${n}</span><span class="bar"><i style="width:${r[1] ? Math.max(2, r[1] / c.total[1] * 100) : 0}%"></i></span><b>${r[1] ? range(r) : 'Free'}</b></div>`).join('');
+  $('gcost').innerHTML = c.parts.map(([n, r], i) => `<div class="row"><span>${n}</span><span class="bar"><i style="width:${r[1] ? Math.max(2, r[1] / c.total[1] * 100) : 0}%"></i></span><b>${r[1] ? range(r) : i ? 'Free' : 'None'}</b></div>`).join('');
   const all = PLACES.map(x => { const cc = G.cost(x, T, chosen(waysTo(x))); return { x, t: cc.total }; }).sort((a, b) => a.t[0] - b.t[0]), top = Math.max(...all.map(a => a.t[1]));
   $('gcmp').innerHTML = all.map(a => `<button class="pick row" data-to="${a.x.id}"${a.x.id === p.id ? ' aria-pressed="true"' : ''}><span><strong>${esc(a.x.name)}</strong><br><span class="s">${T.budget ? FIT[G.fits(a.t, T.budget)] : ''}</span></span><span class="bar"><i style="margin-left:${a.t[0] / top * 100}%;width:${Math.max(2, (a.t[1] - a.t[0]) / top * 100)}%"></i></span><b>${range(a.t)}</b></button>`).join('');
-  $('gvisa').innerHTML = `<h3>${esc(v.name)}</h3><p>${esc(v.how)}</p><p><a href="${esc(v.link)}">Official site</a></p>`;
+  $('gvtitle').textContent = p.india ? 'Permits and ID' : 'Visa and entry';
+  $('gvisa').innerHTML = `<h3>${esc(v.name)}</h3><p>${esc(v.how)}</p><p><a href="${esc(v.link)}">${p.india ? 'Official tourism site' : 'Official site'}</a></p>`;
   $('gsteps').innerHTML = G.steps(p, T, today()).map(([d, x]) => `<li><b>${d === today() ? 'Now' : nice(d)}</b><span>${esc(x)}</span></li>`).join('');
   $('gdays').innerHTML = G.days(p, T, best.arrive).map((x, i) => `<li><b>Day ${i + 1}</b><span>${esc(x)}</span></li>`).join(''); $('gsave').textContent = 'To save more: ' + p.save;
 }
 const wtext = x => x.total ? `${rs(x.total)} for ${T.people}${x.land ? ', land travel included' : ''}` : 'Add a fare to compare';
 function gways() {
   const p = PLACES.find(x => x.id === T.to);
-  $('gways').innerHTML = waysTo(p).map(x => `<div class="way"><div><h3>${esc(x.name)} <span class="tag" id="wt-${esc(x.id)}"></span></h3><ol class="legs${x.hours ? ' land' : ''}">${x.legs.map(l => `<li>${esc(l)}</li>`).join('')}</ol><span class="s">${x.hours ? `About ${x.hours} hours by land and ${rs(x.land)} return per person. Go a day early in case of delays.` : x.id === 'stop' ? 'Often longer. Keep both flights on one ticket, so a missed connection is the airline’s problem.' : 'Reported non-stop route. Confirm it runs on your dates.'}</span></div><div><a href="${esc(G.searchLink(x.book, x.arrive, T))}">Search live fares</a><label class="s" style="display:block;margin-top:8px">Return fare per person, with baggage<input type="number" inputmode="numeric" min="0" step="100" id="w-${esc(x.id)}" data-way="${esc(x.id)}" value="${x.typed || ''}"></label><b id="wp-${esc(x.id)}"></b></div></div>`).join(''); gtags();
+  $('gways').innerHTML = waysTo(p).map(x => x.local ? `<div class="way"><div><h3>${esc(x.name)}</h3><span class="s">You live in or near ${esc(p.name)}, so there’s no long journey to book. Local travel is in the daily costs.</span></div></div>` : `<div class="way"><div><h3>${esc(x.name)} <span class="tag" id="wt-${esc(x.id)}"></span></h3><ol class="legs${x.hours ? ' land' : ''}">${x.legs.map(l => `<li>${esc(l)}</li>`).join('')}</ol><span class="s">${x.train ? `About ${x.train[0]} hours each way. ${x.train[3] === undefined ? 'Reported fares are' : 'We estimate'} ${range(x.train.slice(1, 3))} return per person. ${esc(x.train[3] || '')} Seats sell out early, so book as soon as you can.` : x.hours ? `About ${x.hours} hours by land and ${rs(x.land)} return per person. Go a day early in case of delays.` : x.id === 'stop' ? 'Often longer. Keep both flights on one ticket, so a missed connection is the airline’s problem.' : 'Reported non-stop route. Confirm it runs on your dates.'}</span></div><div><a href="${esc(x.train ? 'https://www.irctc.co.in/nget/train-search' : G.searchLink(x.book, x.arrive, T))}">${x.train ? 'Search trains on IRCTC' : 'Search live fares'}</a><label class="s" style="display:block;margin-top:8px">Return fare per person${x.train ? '' : ', with baggage'}<input type="number" inputmode="numeric" min="0" step="100" id="w-${esc(x.id)}" data-way="${esc(x.id)}" value="${x.typed || ''}"></label><b id="wp-${esc(x.id)}"></b></div></div>`).join(''); gtags();
 }
-function gtags() { for (const x of waysTo(PLACES.find(q => q.id === T.to))) { $('wt-' + x.id).textContent = x.cheapest ? 'Cheapest you’ve entered' : ''; $('wt-' + x.id).hidden = !x.cheapest; $('wp-' + x.id).textContent = wtext(x); } }
+function gtags() { for (const x of waysTo(PLACES.find(q => q.id === T.to))) { if (x.local) continue; $('wt-' + x.id).textContent = x.cheapest ? 'Cheapest you’ve entered' : ''; $('wt-' + x.id).hidden = !x.cheapest; $('wp-' + x.id).textContent = wtext(x); } }
 const gsave = () => { try { localStorage.setItem(GKEY, JSON.stringify(T)); } catch {} };
 $('v-trip').addEventListener('input', e => {
   const t = e.target;
@@ -210,7 +211,7 @@ $('v-trip').addEventListener('change', e => { if (GF.some(k => e.target.id === '
 $('gocards').onclick = () => {
   const p = PLACES.find(x => x.id === T.to), b = chosen(waysTo(p)), c = G.cost(p, T, b), mid = i => Math.round((c.parts[i][1][0] + c.parts[i][1][1]) / 200) * 100 * T.people;
   const live = Math.round(mid(1) / 200) * 100;   // about half of daily costs is hotel, the rest is spent there
-  S = { ...S, dest: p.name, people: T.people, fares: { ...Object.fromEntries(FARES.map(([k]) => [k, 0])), airline: b.typed || Math.round((p.fare[0] + p.fare[1]) / 200) * 100 }, hotel: live, tours: mid(2), visa: p.visa(T.date, T.days).fee * T.people, abroad: Math.round(live / 200) * 100, demo: true };
+  S = { ...S, dest: p.name, people: T.people, fares: { ...Object.fromEntries(FARES.map(([k]) => [k, 0])), airline: b.local || b.train ? 0 : b.typed || Math.round((p.fare[0] + p.fare[1]) / 200) * 100 }, hotel: live, tours: mid(2), visa: p.visa(T.date, T.days).fee * T.people, abroad: p.india ? 0 : Math.round(live / 200) * 100, demo: true };
   fill(); cards(); save(); location.hash = 'cards'; show('cards');
 };
 function show(v) { for (const k of ['trip', 'cards']) { $('v-' + k).hidden = k !== v; k === v ? $('t-' + k).setAttribute('aria-current', 'page') : $('t-' + k).removeAttribute('aria-current'); } scrollTo({ top: 0 }); }

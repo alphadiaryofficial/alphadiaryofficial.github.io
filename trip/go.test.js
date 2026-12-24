@@ -45,3 +45,14 @@ test('ids are unique and notes always show', () => {
   assert.equal(new Set(PLACES.map(p => p.id)).size, PLACES.length);
   for (const p of PLACES) if (p.note) assert.equal(G.warnings(p, t())[0], p.note);
 });
+test('trips within India: trains, locals, no passport or forex steps', () => {
+  const w = (id, from) => G.ways(P(id), from, NEAR, 4).map(x => x.id);
+  assert.deepEqual(w('goa', 'Mumbai'), ['direct', 'train']); assert.deepEqual(w('goa', 'Goa'), ['local']); assert.deepEqual(w('kerala', 'Kochi'), ['local']);
+  assert.deepEqual(w('kerala', 'Coimbatore'), ['train', 'stop']); assert.deepEqual(w('kashmir', 'Jaipur'), ['hub-Delhi', 'stop']);
+  assert.deepEqual(G.cost(P('goa'), t(), G.ways(P('goa'), 'Goa', NEAR, 4)[0]).parts[0][1], [0, 0]);
+  assert.deepEqual(G.cost(P('kerala'), t(), G.ways(P('kerala'), 'Coimbatore', NEAR, 4)[0]).parts[0][1], [400, 1600]);
+  for (const p of PLACES.filter(p => p.india)) {
+    assert.doesNotMatch(G.steps(p, t(), '2026-12-24').map(x => x[1]).join('|'), /passport|foreign|Apply/i); assert.equal(p.visa('2027-03-03', 5).fee, 0);
+    for (const c in p.train || {}) assert.ok(c in NEAR && p.train[c][1] <= p.train[c][2], c);
+  }
+});
