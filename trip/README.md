@@ -9,6 +9,9 @@ A static page in `trip/` with two views. **How to go** shows ways to reach a pla
 | `trip/places.js` | Destination facts: visa rules, direct routes, cost ranges, day plans, nearby airports |
 | `trip/go.js` | The calculation for ways to go, cost, warnings and steps |
 | `trip/index.html` | The page, both views |
+| `trip/style.css`, `trip/theme.js` | The look, and the light or dark button |
+| `trip/look.js` | Which picture and tile colour each place gets, and each card's colours |
+| `trip/pics/`, `trip/fonts/` | Pictures (Microsoft Fluent Emoji, MIT licence in the folder) and the Anek font (SIL Open Font License) |
 | `trip/*.test.js` | Checks. Run `node --test trip/*.test.js` |
 
 ## Keeping the card facts right
@@ -31,7 +34,8 @@ Take facts from banks' own pages. Comparison sites are useful for spotting chang
 - Figures checked least well so far: Nepal and Maldives daily costs, Mauritius and Philippines routes, and the Dubai visa price. Oman and Georgia were left out because no reliable fares, routes or daily costs were found.
 - IndiGo stopped flying to Almaty, Baku, Tbilisi, Tashkent and Ho Chi Minh City in 2026. Check whether it returns.
 - Places within India set `india: true`, which adds trains, drops passport and forex steps, and leaves spending abroad at zero in the card view. Fares are one range for the whole country, so nearby cities usually pay less. Recheck the notes for Kashmir, Himachal, Ladakh and Meghalaya often, because closures change.
-- To add a place, copy an entry in `PLACES`. It needs a day plan for its `hub` and for every arrival city in `direct`; the tests check this.
+- To add a place, copy an entry in `PLACES`. It needs a day plan for its `hub` and for every arrival city in `direct`; the tests check this. Give it a picture in `pics/` and a line in `look.js` too.
+- Card colours are only a reminder. Don't use banks' real card artwork or logos.
 
 ## What it assumes
 
