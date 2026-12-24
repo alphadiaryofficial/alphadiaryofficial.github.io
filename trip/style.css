@@ -93,4 +93,51 @@ nav{position:fixed;inset:auto 0 0;padding:0 12px calc(12px + env(safe-area-inset
 nav div{position:relative;display:flex;max-width:390px;margin:0 auto;padding:6px;border-radius:36px;background:var(--card);box-shadow:0 0 0 1px color-mix(in srgb,var(--line) 70%,#0000),0 14px 30px -10px color-mix(in srgb,var(--shade) 45%,#0000);pointer-events:auto}
 nav a{flex:1;position:relative;height:56px;border-radius:28px;font-size:14px;line-height:1;color:var(--mute);text-decoration:none;display:grid;justify-items:center;align-content:center;gap:5px}nav a[aria-current]{color:var(--deep);font-weight:700}
 #pill{position:absolute;left:6px;top:6px;width:calc(50% - 6px);height:56px;border-radius:28px;background:var(--soft);transition:transform .42s cubic-bezier(.3,1.25,.4,1)}nav:has(#t-cards[aria-current]) #pill{transform:translateX(100%)}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+
+/* ---- scenes and movement. Only position, turn and see-through change, which phones draw cheaply ---- */
+.stage{height:350px;container-type:inline-size}@media(max-width:899px){.hero{padding-top:12px}.hero .stage{order:-1}}@media(min-width:900px){.stage{height:400px}.hero{grid-template-columns:1fr 1fr;gap:44px}}
+#gscene,.sky,.stars,.fall{position:absolute;inset:0}#gscene{animation:scene .6s ease-out}
+.lay{position:absolute;left:-6%;bottom:0;width:112%;height:100%;transform:translateX(calc(var(--mx,0)*var(--d)*-1px));transition:transform .5s ease-out;animation:land .9s cubic-bezier(.2,1.1,.3,1) backwards;animation-delay:calc(var(--d)*12ms)}
+.sway{animation:sway 4.5s ease-in-out infinite alternate}
+.sun{position:absolute;right:15%;top:9%;width:74px;height:74px;border-radius:50%;background:var(--c);box-shadow:0 0 0 14px color-mix(in srgb,var(--c) 34%,#0000),0 0 0 34px color-mix(in srgb,var(--c) 16%,#0000);animation:sun 1.3s cubic-bezier(.2,.9,.3,1) both}.sun.moon{width:52px;height:52px;box-shadow:inset -10px -6px 0 #e4d3a6,0 0 0 16px #ffffff12}
+.stars i{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff;animation:twinkle 2s ease-in-out var(--l) infinite alternate}
+.cloud{position:absolute;left:0;animation:drift calc(46s + var(--i)*22s) linear calc(-17s - var(--i)*31s) infinite}
+.wave{position:absolute;left:0;bottom:calc(70px - var(--i)*24px);width:200%;height:34px;animation:tide calc(13s + var(--i)*7s) linear infinite}.wave+.wave{animation-direction:reverse}
+.fall{overflow:hidden}.fall i{position:absolute;left:calc(var(--x)*1%);top:-14px;width:7px;height:7px;border-radius:50%;background:#fff;opacity:.9;scale:var(--s);animation:fall 8s linear var(--l) infinite}
+.rain i{width:2px;height:20px;border-radius:2px;background:#ffffffa8;animation:rain 1.5s linear var(--l) infinite}.petals i{background:#ff9dbd;border-radius:90% 10% 80% 20%;width:9px;animation-name:petal;animation-duration:10s}
+.jet{position:absolute;left:0;top:62%;width:0;height:0;animation:jet 11s 1s cubic-bezier(.4,.1,.6,.9) infinite both}.jet::before{content:"";position:absolute;right:14px;top:-2px;width:150px;height:4px;border-radius:2px;background:linear-gradient(90deg,#fff0,#fffc)}.jet img{position:absolute;width:52px;left:-22px;top:-26px;rotate:42deg}
+.star{position:absolute;right:7%;bottom:112px;width:132px;animation:hop .7s .25s cubic-bezier(.2,1.5,.4,1) backwards}.star img{width:100%;animation:float 3.6s 1s ease-in-out infinite alternate}
+.stage #gbud{position:absolute;left:14px;top:14px;display:flex;align-items:center;gap:8px;z-index:3}#gbud img{width:66px;animation:hello .7s cubic-bezier(.2,1.5,.4,1)}#gbud .say{position:static;max-width:150px;font-size:17px;padding:9px 13px;transform-origin:0 70%;animation:hello .5s .12s cubic-bezier(.2,1.4,.4,1) backwards}
+.pass.up{bottom:16px;overflow:hidden}.pass>div{padding-block:12px 11px}.pass .stub::before{background:#0000}.pass .stub::after{background:#0000}
+.pass .via{position:relative;height:24px}.pass .via::before{flex:1}.pass .via::after{display:none}.pass .go{position:absolute;inset:-1px 26px 0 0;animation:along 5s 1s cubic-bezier(.5,0,.4,1) infinite both}.pass .go img,.run img{width:26px}.air{rotate:45deg}
+.up::after,.payc .face::before,.stage .face::before{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(105deg,#0000 42%,#ffffff80 50%,#0000 58%);translate:-110% 0;animation:shine 6s 1.2s ease-in-out infinite}.pass.up::after{background:linear-gradient(105deg,#0000 42%,#e9ddff 50%,#0000 58%);mix-blend-mode:multiply}
+@keyframes scene{from{opacity:0}}@keyframes land{from{transform:translateY(90px)}}@keyframes sway{from{transform:rotate(-3deg)}to{transform:rotate(4deg)}}@keyframes sun{from{transform:translateY(150px)}}@keyframes twinkle{from{opacity:.25}}
+@keyframes drift{from{transform:translateX(-110px)}to{transform:translateX(calc(100cqw + 20px))}}@keyframes tide{to{transform:translateX(-50%)}}
+@keyframes fall{to{transform:translate(34px,430px)}}@keyframes rain{to{transform:translate(-30px,430px)}}@keyframes petal{50%{transform:translate(50px,210px) rotate(200deg)}to{transform:translate(10px,430px) rotate(420deg)}}
+@keyframes jet{from{transform:rotate(-24deg) translateX(-60px)}62%,to{transform:rotate(-24deg) translateX(calc(110cqw + 220px))}}
+@keyframes hop{from{transform:translateY(120px) scale(.4)}}@keyframes float{from{transform:translateY(3px) rotate(-2deg)}to{transform:translateY(-7px) rotate(2deg)}}@keyframes hello{from{transform:scale(0) rotate(-30deg)}}
+@keyframes along{0%{transform:none;opacity:0}8%,72%{opacity:1}80%,to{transform:translateX(100%);opacity:0}}@keyframes shine{0%,60%{translate:-110% 0}85%,to{translate:110% 0}}
+
+/* the trip on each route line */
+.legs .run{position:absolute;left:8px;right:-8px;top:-6px;z-index:2;pointer-events:none;animation:run 6s calc(var(--n)*3s) cubic-bezier(.45,0,.55,1) infinite both}.run img{margin-left:-13px}
+@keyframes run{0%{transform:none;opacity:0}5%,43%{opacity:1}50%,to{transform:translateX(100%);opacity:0}}
+/* figures, bars, tiles and lists arrive in order */
+.big span{display:inline-block;color:inherit;font-size:inherit;animation:num .55s cubic-bezier(.2,1.3,.4,1) backwards;animation-delay:calc(var(--n)*70ms)}@keyframes num{from{transform:translateY(.7em) scale(.8);opacity:0}}
+.bar i{transform-origin:0 50%;animation:grow .8s cubic-bezier(.2,.9,.3,1) backwards}@keyframes grow{from{transform:scaleX(0)}}.row:nth-child(2) i{animation-delay:.08s}.row:nth-child(3) i{animation-delay:.16s}.row:nth-child(4) i{animation-delay:.24s}.row:nth-child(5) i{animation-delay:.32s}
+.pop .sign{animation:pop .45s cubic-bezier(.2,1.4,.4,1) backwards;animation-delay:calc(var(--n)*22ms)}@keyframes pop{from{transform:scale(.5);opacity:0}}
+.sign .tile,.way .tile{overflow:hidden}.sign .tile img{transition:transform .3s cubic-bezier(.2,1.6,.4,1)}@media(hover:hover){.sign:hover .tile img{transform:scale(1.16) rotate(-5deg)}.own .face,.payc .face{transition:transform .3s cubic-bezier(.2,1.4,.4,1)}.own:hover .face,.payc:hover .face{transform:translateY(-4px) rotate(-1.5deg)}}
+.sign[aria-pressed=true] .tile img{animation:float 1.6s ease-in-out infinite alternate}
+.own:has(:checked) svg{animation:hello .4s cubic-bezier(.2,1.5,.4,1)}.own:active .face{transform:scale(.95)}
+main>*{animation:enter .55s cubic-bezier(.2,.9,.3,1) backwards}main>:nth-child(2){animation-delay:.07s}main>:nth-child(3){animation-delay:.14s}main>:nth-child(n+4){animation-delay:.2s}@keyframes enter{from{transform:translateY(26px);opacity:0}}
+/* cards stage: turning light, a dealt hand and a burst of coins */
+.rays{position:absolute;left:50%;top:44%;width:900px;height:900px;margin:-450px;border-radius:50%;background:repeating-conic-gradient(#ffffff1c 0 9deg,#0000 9deg 24deg);animation:turn 60s linear infinite}@keyframes turn{to{transform:rotate(1turn)}}
+#cstage .who{width:150px;top:18px}.hand{position:absolute;left:55%;bottom:22px;width:min(66%,252px);aspect-ratio:1.586;translate:-50% 0;z-index:2}
+.stage .hand .face{position:absolute;inset:0;width:auto;margin:0;box-shadow:0 16px 28px -10px #14043fcc;transform-origin:50% 130%;transform:translate(calc(var(--k)*-9px),calc(var(--k)*-16px)) rotate(calc(-3deg - var(--k)*8deg));animation:deal .7s cubic-bezier(.2,1.2,.35,1) backwards;animation-delay:calc((3 - var(--k))*120ms)}@keyframes deal{from{transform:translateY(320px) rotate(40deg)}}
+.stage .hand .face:not(:last-child)::before{display:none}
+.burst{position:absolute;left:50%;top:52%;z-index:1}.burst img{position:absolute;width:32px;animation:burst 1.5s calc(.35s + var(--n)*45ms) cubic-bezier(.2,.7,.5,1) both}@keyframes burst{from{transform:scale(.2);opacity:0}15%{opacity:1}55%{transform:translate(var(--x),var(--y)) rotate(200deg)}to{transform:translate(calc(var(--x)*1.25),calc(var(--y) + 260px)) rotate(420deg);opacity:0}}
+/* off screen or switched off */
+.still *,.still *::before,.still *::after{animation-play-state:paused!important}
+::view-transition-group(place){animation-duration:.65s;animation-timing-function:cubic-bezier(.3,1.1,.4,1)}::view-transition-old(root),::view-transition-new(root){animation-duration:.3s}
+.link{background:none;border:0;padding:8px 0;min-height:44px;color:var(--deep);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+:root[data-motion=off] *,:root[data-motion=off] *::before,:root[data-motion=off] *::after{transition:none!important;animation:none!important}
+:root[data-motion=off] :is(.jet,.fall,.burst,.run),:root[data-motion=off] .up::after{display:none}

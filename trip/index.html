@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="style.css"></head><body>
 <div class="wrap head"><div class="logo"><img src="logo.svg" alt=""><span>Trip and<i>card planner</i></span></div><div class="safe">No card numbers.<br>No login.</div><button id="theme" type="button"></button></div>
 <main id="v-trip" class="wrap">
-<div class="hero"><div><h1 id="gtitle">How to go</h1><p class="lead" id="glead"></p><div class="sum" id="gsum" aria-live="polite"></div></div><div class="stage" id="gstage" aria-hidden="true"></div></div>
+<div class="hero"><div><h1 id="gtitle">How to go</h1><p class="lead" id="glead"></p><div class="sum" id="gsum" aria-live="polite"></div></div><div class="stage" id="gstage" aria-hidden="true"><div id="gscene"></div><div id="gjet"></div><div id="gbud"></div><div id="gpass"></div></div></div>
 <div class="ask box">
   <label>From<select id="g-from"></select></label><label>To<select id="g-to"></select></label>
   <label>Leaving on<input id="g-date" type="date"></label><label>Days<input id="g-days" type="number" inputmode="numeric" min="2" max="14"></label>
@@ -25,7 +25,7 @@
   <p class="s" id="gcount" aria-live="polite"></p><div id="gcmp"></div></section>
 <section class="two"><div><h2><img src="pics/calendar.webp" alt="">What to do, and when</h2><ol class="plain" id="gsteps"></ol></div>
  <div><h2><img src="pics/suitcase.webp" alt="">Day plan</h2><ol class="plain" id="gdays"></ol><div class="tip"><img src="pics/bulb.webp" alt=""><p id="gsave"></p></div><button class="btn" id="gocards">Choose cards for this trip</button></div></section>
-<footer><p class="s" id="gfoot"></p><p class="s">Pictures: Microsoft Fluent Emoji.</p></footer>
+<footer><p class="s" id="gfoot"></p><p class="s">Pictures: Microsoft Fluent Emoji. The scenes are drawings, not maps or photos.</p><button class="link" id="motion" type="button">Turn movement off</button></footer>
 </main>
 <main id="v-cards" class="wrap" hidden>
 <div class="hero"><div><h1 id="title">Trip card planner</h1><p class="lead" id="lead"></p><div class="sum" id="sum" aria-live="polite"></div></div><div class="stage" id="cstage" aria-hidden="true"></div></div>
@@ -68,7 +68,7 @@
 
 <nav aria-label="Views"><div><span id="pill"></span><a href="#trip" id="t-trip"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 3 10.500l7 3.500 3.500 7zM10 14l4-4"/></svg>How to go</a><a href="#cards" id="t-cards"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h4"/></svg>Which card pays</a></div></nav>
 
-<script src="look.js"></script><script src="cards.js"></script><script src="engine.js"></script><script src="places.js"></script><script src="go.js"></script>
+<script src="look.js"></script><script src="scene.js"></script><script src="cards.js"></script><script src="engine.js"></script><script src="places.js"></script><script src="go.js"></script>
 <script>
 {
 const { CARDS, CHECKED } = TripCards, E = TripEngine, L = TripLook, $ = i => document.getElementById(i), KEY = 'trip-planner.v1';
@@ -86,7 +86,8 @@ const pic = (n, c = '') => `<img src="pics/${n}.webp" alt="" class="${c}">`, til
 const short = c => c.name.replace(/ \(.*/, '');
 const face = (c, cls = '') => { const [a, b] = L.ink(c.id), n = L.fitName(short(c)); return `<span class="face ${cls}" style="--a:rgb(${a});--b:rgb(${b})"><u></u><small>${esc(c.bank)}</small><b style="font-size:${n.size.toFixed(1)}cqw">${n.lines.map(esc).join('<br>')}</b></span>`; };
 // Redrawn only when it changes, so typing doesn't restart the movement.
-const stage = (id, mood, say, up) => { const h = pic('coin', 'bit b0') + pic('sparkles', 'bit b1') + pic('coin', 'bit b2') + pic('mood_' + mood, 'who') + up + `<div class="say">${esc(say)}</div>`; if ($(id).dataset.h !== h) { $(id).dataset.h = h; $(id).innerHTML = h; } };
+const put = (id, h) => { const e = $(id); if (e.dataset.h === h) return false; e.dataset.h = h; e.innerHTML = h; return true; };
+const roll = t => t.split(' ').map((w, i) => `<span style="--n:${i}">${w}</span>`).join(' ');
 const field = (id, label) => `<label class="f">${label}<input id="${id}" type="number" inputmode="numeric" min="0" step="100"></label>`;
 $('fares').innerHTML = FARES.map(([k, l]) => field('fare-' + k, l)).join(''); $('costs').innerHTML = COSTS.map(([k, l]) => field(k, l)).join('');
 const full = c => `${c.bank} ${c.name}`.replace(/\b(Scapia|FIRST) \1\b/, '$1');
@@ -110,9 +111,9 @@ function draw() {
   $('title').textContent = S.dest ? `Which card pays for ${S.dest}` : 'Which card pays for what'; $('sample').hidden = !S.demo;
   $('count').textContent = `${own.length} selected of ${CARDS.length} cards.`;
   $('lead').textContent = p ? `Best split for ${S.people} ${S.people > 1 ? 'travellers' : 'traveller'} across the cards you hold.` : '';
-  $('sum').innerHTML = p ? `<div><span>Better off by</span><div class="big">${rs(p.saved)}</div></div><div><span>You pay</span><b>${rs(p.pay)}</b></div><div><span>Rewards</span><b>${rs(p.reward)}</b></div><div><span>Forex fees</span><b>${rs(p.fx)}</b></div><p style="flex-basis:100%">Compared with paying your lowest listed fare on a card with no rewards and a 3.5% forex fee.</p>` : `<p>${!own.length ? 'Pick at least one card you hold to see your plan.' : 'Enter a cost to see your plan. If you only entered a fare from a card’s travel site, pick a card that has one or add another fare.'}</p>`;
-  const star = p && p.groups.reduce((a, b) => b.reward - b.fx > a.reward - a.fx ? b : a);
-  stage('cstage', !p ? 'hi' : p.saved > 0 ? 'love' : 'sad', !p ? 'Pick your cards' : p.saved > 0 ? `${rs(p.saved)} better off!` : 'No saving yet', p ? face(star.card, 'up') : '');
+  put('sum', p ? `<div><span>Better off by</span><div class="big">${roll(rs(p.saved))}</div></div><div><span>You pay</span><b>${rs(p.pay)}</b></div><div><span>Rewards</span><b>${rs(p.reward)}</b></div><div><span>Forex fees</span><b>${rs(p.fx)}</b></div><p style="flex-basis:100%">Compared with paying your lowest listed fare on a card with no rewards and a 3.5% forex fee.</p>` : `<p>${!own.length ? 'Pick at least one card you hold to see your plan.' : 'Enter a cost to see your plan. If you only entered a fare from a card’s travel site, pick a card that has one or add another fare.'}</p>`);
+  const hand = p ? [...new Map([...p.groups].sort((a, b) => b.reward - b.fx - a.reward + a.fx).map(g => [g.card.id, g.card])).values()].slice(0, 3).reverse() : [];
+  put('cstage', `<div class="rays"></div>${pic('sparkles', 'bit b1')}${pic('coin', 'bit b0')}${pic('mood_' + (!p ? 'hi' : p.saved > 0 ? 'love' : 'sad'), 'who')}${p && p.saved > 0 ? `<div class="burst">${[-150, -105, -60, -20, 25, 70, 115, 155].map((x, i) => pic('coin').replace('<img', `<img style="--n:${i};--x:${x}px;--y:${-120 - i * 37 % 70}px"`)).join('')}</div>` : ''}<div class="hand">${hand.map((c, i) => face(c).replace('style="', `style="--k:${hand.length - 1 - i};`)).join('')}</div><div class="say">${!p ? 'Pick your cards' : p.saved > 0 ? `${rs(p.saved)} better off!` : 'No saving yet'}</div>`);
   $('passes').innerHTML = p ? p.groups.map(pass).join('') : '';
   const seen = new Set(), ft = E.fareTable(S, own).filter(r => !seen.has(r.card.id) && seen.add(r.card.id)).slice(0, 8);
   $('fare').innerHTML = ft.length ? bars(ft.map(r => ({ a: esc(full(r.card)), s: `${esc(where(r.option))}, ${rs(r.price)}`, v: r.net, t: rs(r.net) })), Math.max(...ft.map(r => r.net))) : '<p>Enter a fare and pick a card to compare.</p>';
@@ -149,20 +150,27 @@ const typed = p => { const o = {}, pre = `${T.from}|${p.id}|`; for (const [k, v]
 const waysTo = p => G.ways(p, T.from, NEAR, T.people, typed(p)), chosen = w => w.find(x => x.cheapest) || w[0];
 const SAY = { yes: 'Fits your budget!', tight: 'Tight, but possible', no: 'Over your budget' }, MOOD = { yes: 'love', tight: 'sly', no: 'shock' }, TAG = { yes: 'Fits', tight: 'Tight', no: 'Over' };
 const kilo = n => n >= 99500 ? +(n / 1e5).toFixed(1) + 'L' : Math.round(n / 1000) + 'k', wayPic = x => x.local ? ['house', '#4db36a'] : x.bus ? ['bus', '#4a9fe0'] : x.train ? ['train', '#f2a93b'] : x.hours && !x.via ? ['road', '#4db36a'] : x.id === 'direct' ? ['plane', '#ffb84d'] : ['takeoff', '#f59ab0'];
+// The picture that travels along one leg of a route.
+const ride = (x, i) => { const n = x.bus || (x.via && i) ? 'bus' : x.train ? 'train' : x.hours && !x.via && !i ? 'taxi' : 'plane'; return pic(n, n === 'plane' ? 'air' : ''); };
 const FIT = { yes: 'Fits your budget', tight: 'Possible if you keep costs low', no: 'Over your budget' };
 function gresults() {
   const p = PLACES.find(x => x.id === T.to), w = waysTo(p), best = chosen(w), c = G.cost(p, T, best), v = p.visa(T.date, T.days), end = G.add(T.date, T.days - 1);
   $('gtitle').textContent = `How to go from ${T.from} to ${p.name}`; $('glead').textContent = `${nice(T.date)} to ${nice(end, 1)}, ${T.days} days.`;
-  $('gsum').innerHTML = `<div><span>Likely cost per person</span><div class="big">${range(c.total)}</div></div><div><span>For ${T.people}</span><b>${range(c.total.map(x => x * T.people))}</b></div>${T.budget ? `<div><span>Your ${rs(T.budget)} each</span><b>${FIT[G.fits(c.total, T.budget)]}</b></div>` : ''}`;
+  put('gsum', `<div><span>Likely cost per person</span><div class="big">${roll(range(c.total))}</div></div><div><span>For ${T.people}</span><b>${range(c.total.map(x => x * T.people))}</b></div>${T.budget ? `<div><span>Your ${rs(T.budget)} each</span><b>${FIT[G.fits(c.total, T.budget)]}</b></div>` : ''}`);
   const fit = T.budget ? G.fits(c.total, T.budget) : '', city = x => `<strong${x.length > 11 ? ' class="long"' : ''}>${esc(x)}</strong>`;
-  stage('gstage', MOOD[fit] || 'hi', SAY[fit] || 'Let’s go!', `<div class="pass up"><div>${best.local ? city(T.from) + '<span>You’re already here</span>' : `${city(T.from)}<div class="via">${pic(wayPic(best)[0])}</div>${city(best.arrive)}`}</div><div class="stub">${pic(L.PLACE[p.id][0])}<span>${nice(T.date)}<br>${T.days} days<br>${T.people} ${T.people > 1 ? 'people' : 'person'}</span></div></div>`);
-  $('gwarn').innerHTML = G.warnings(p, T).map(x => `<p class="warn">${pic('mood_shock')}<span>${esc(x)}</span></p>`).join('');
-  $('gcost').innerHTML = c.parts.map(([n, r], i) => `<div class="row">${tile(...[wayPic(best), ['hotel', '#8a6cf0'], ['ticket', '#ffd05c'], ['passport', '#8fb7f0'], ['shield', '#7fd6a4']][i])}<span>${n}<span class="bar"><i style="width:${r[1] ? Math.max(2, r[1] / c.total[1] * 100) : 0}%"></i></span></span><b>${r[1] ? range(r) : i ? 'Free' : 'None'}</b></div>`).join('');
+  const sc = put('gscene', TripScene.draw(p.id) + `<div class="star">${pic(p.id === 'dubai' ? 'camel' : L.PLACE[p.id][0])}</div>`);
+  if (sc) { $('gjet').dataset.h = ''; $('gpass').dataset.h = ''; }
+  put('gjet', ['direct', 'stop', 'via'].includes(best.id) || best.id.startsWith('hub') ? `<div class="jet">${pic('plane')}</div>` : '');
+  put('gbud', `${pic('mood_' + (MOOD[fit] || 'hi'))}<div class="say">${SAY[fit] || 'Let’s go!'}</div>`);
+  put('gpass', `<div class="pass up"><div>${best.local ? city(T.from) + '<span>You’re already here</span>' : `${city(T.from)}<div class="via"><div class="go">${ride(best, best.legs.length - 2)}</div></div>${city(best.arrive)}`}</div><div class="stub">${pic(L.PLACE[p.id][0])}<span>${nice(T.date)}<br>${T.days} days<br>${T.people} ${T.people > 1 ? 'people' : 'person'}</span></div></div>`);
+  put('gwarn', G.warnings(p, T).map(x => `<p class="warn">${pic('mood_shock')}<span>${esc(x)}</span></p>`).join(''));
+  put('gcost', c.parts.map(([n, r], i) => `<div class="row">${tile(...[wayPic(best), ['hotel', '#8a6cf0'], ['ticket', '#ffd05c'], ['passport', '#8fb7f0'], ['shield', '#7fd6a4']][i])}<span>${n}<span class="bar"><i style="width:${r[1] ? Math.max(2, r[1] / c.total[1] * 100) : 0}%"></i></span></span><b>${r[1] ? range(r) : i ? 'Free' : 'None'}</b></div>`).join(''));
   const every = PLACES.map(x => { const cc = G.cost(x, T, chosen(waysTo(x))); return { x, t: cc.total }; }).sort((a, b) => a.t[0] - b.t[0]), all = G.shown(every, T.where, T.fit, T.budget);
   for (const b of $('gfilter').children) b.setAttribute('aria-pressed', b.dataset.where ? T.where === b.dataset.where : T.fit && T.budget > 0);
   $('gfit').disabled = !T.budget;
   $('gcount').textContent = `Showing ${all.length} of ${every.length} places.${!T.budget ? ' Enter a budget above to filter by it.' : T.fit && all.length ? ` Even the higher estimate is within ${rs(T.budget)} each.` : ''}`;
-  $('gcmp').innerHTML = !all.length ? '<p>Nothing fits this budget. Raise it, choose fewer days or turn off a filter.</p>' : all.map(a => { const f = T.budget ? G.fits(a.t, T.budget) : ''; return `<button class="sign" data-to="${a.x.id}"${a.x.id === p.id ? ' aria-pressed="true"' : ''}>${tile(...L.PLACE[a.x.id])}<strong>${esc(a.x.name.replace(/ \(.*/, ''))}</strong><u>₹${kilo(a.t[0])}–${kilo(a.t[1])}</u>${f ? `<em class="${f}">${TAG[f]}</em>` : ''}</button>`; }).join('');
+  const key = T.where + T.fit; $('gcmp').classList.toggle('pop', $('gcmp').dataset.key !== key); $('gcmp').dataset.key = key;
+  put('gcmp', !all.length ? '<p>Nothing fits this budget. Raise it, choose fewer days or turn off a filter.</p>' : all.map((a, i) => { const f = T.budget ? G.fits(a.t, T.budget) : ''; return `<button class="sign" style="--n:${i}" data-to="${a.x.id}"${a.x.id === p.id ? ' aria-pressed="true"' : ''}>${tile(...L.PLACE[a.x.id])}<strong>${esc(a.x.name.replace(/ \(.*/, ''))}</strong><u>₹${kilo(a.t[0])}–${kilo(a.t[1])}</u>${f ? `<em class="${f}">${TAG[f]}</em>` : ''}</button>`; }).join(''));
   $('gvtitle').textContent = p.india ? 'Permits and ID' : 'Visa and entry';
   $('gvisa').innerHTML = `<h3>${esc(v.name)}</h3><p>${esc(v.how)}</p><p><a href="${esc(v.link)}">${p.india ? 'Official tourism site' : 'Official site'}</a></p>`;
   $('gsteps').innerHTML = G.steps(p, T, today()).map(([d, x]) => `<li><b>${d === today() ? 'Now' : nice(d)}</b><span>${esc(x)}</span></li>`).join('');
@@ -171,7 +179,7 @@ function gresults() {
 const wtext = x => x.total ? `${rs(x.total)} for ${T.people}${x.land ? ', land travel included' : ''}` : 'Add a fare to compare';
 function gways() {
   const p = PLACES.find(x => x.id === T.to);
-  $('gways').innerHTML = waysTo(p).map(x => x.local ? `<div class="way box"><div><div class="t">${tile(...wayPic(x))}<h3>${esc(x.name)}</h3></div><span class="s">You live in or near ${esc(p.name)}, so there’s no long journey to book. Local travel is in the daily costs.</span></div></div>` : `<div class="way box"><div><div class="t">${tile(...wayPic(x))}<h3>${esc(x.name)}<span class="tag" id="wt-${esc(x.id)}"></span></h3></div><ol class="legs${x.hours && !x.via ? ' land' : ''}">${x.legs.map(l => `<li>${esc(l)}</li>`).join('')}</ol><span class="s">${x.train ? `About ${x.train[0]} hours each way. ${x.train[3] === undefined ? 'Reported fares are' : 'We estimate'} ${range(x.train.slice(1, 3))} return per person. ${esc(x.train[3] || '')} Seats sell out early, so book as soon as you can.` : x.via ? `The bus takes about ${x.hours} hours and costs about ${rs(x.land)} return per person. Type only your fare to ${esc(x.to)} here. Leave several hours between the two.` : x.hours ? `About ${x.hours} hours by land and ${rs(x.land)} return per person. Go a day early in case of delays.` : x.id === 'stop' ? 'Often longer. Keep both flights on one ticket, so a missed connection is the airline’s problem.' : 'Reported non-stop route. Confirm it runs on your dates.'}</span></div><div><a class="alt" href="${esc(x.bus ? 'https://online.hrtchp.com/' : x.train ? 'https://www.irctc.co.in/nget/train-search' : G.searchLink(x.book, x.to || x.arrive, T))}">${x.bus ? 'Search state buses' : x.train ? 'Search trains on IRCTC' : 'Search live fares'}</a><label>Return fare per person${x.train ? '' : ', with baggage'}<input type="number" inputmode="numeric" min="0" step="100" id="w-${esc(x.id)}" data-way="${esc(x.id)}" value="${x.typed || ''}"></label><b id="wp-${esc(x.id)}"></b></div></div>`).join(''); gtags();
+  $('gways').innerHTML = waysTo(p).map(x => x.local ? `<div class="way box"><div><div class="t">${tile(...wayPic(x))}<h3>${esc(x.name)}</h3></div><span class="s">You live in or near ${esc(p.name)}, so there’s no long journey to book. Local travel is in the daily costs.</span></div></div>` : `<div class="way box"><div><div class="t">${tile(...wayPic(x))}<h3>${esc(x.name)}<span class="tag" id="wt-${esc(x.id)}"></span></h3></div><ol class="legs${x.hours && !x.via ? ' land' : ''}">${x.legs.map((l, i) => `<li>${esc(l)}${i < x.legs.length - 1 ? `<span class="run" style="--n:${i}">${ride(x, i)}</span>` : ''}</li>`).join('')}</ol><span class="s">${x.train ? `About ${x.train[0]} hours each way. ${x.train[3] === undefined ? 'Reported fares are' : 'We estimate'} ${range(x.train.slice(1, 3))} return per person. ${esc(x.train[3] || '')} Seats sell out early, so book as soon as you can.` : x.via ? `The bus takes about ${x.hours} hours and costs about ${rs(x.land)} return per person. Type only your fare to ${esc(x.to)} here. Leave several hours between the two.` : x.hours ? `About ${x.hours} hours by land and ${rs(x.land)} return per person. Go a day early in case of delays.` : x.id === 'stop' ? 'Often longer. Keep both flights on one ticket, so a missed connection is the airline’s problem.' : 'Reported non-stop route. Confirm it runs on your dates.'}</span></div><div><a class="alt" href="${esc(x.bus ? 'https://online.hrtchp.com/' : x.train ? 'https://www.irctc.co.in/nget/train-search' : G.searchLink(x.book, x.to || x.arrive, T))}">${x.bus ? 'Search state buses' : x.train ? 'Search trains on IRCTC' : 'Search live fares'}</a><label>Return fare per person${x.train ? '' : ', with baggage'}<input type="number" inputmode="numeric" min="0" step="100" id="w-${esc(x.id)}" data-way="${esc(x.id)}" value="${x.typed || ''}"></label><b id="wp-${esc(x.id)}"></b></div></div>`).join(''); gtags();
 }
 function gtags() { for (const x of waysTo(PLACES.find(q => q.id === T.to))) { if (x.local) continue; $('wt-' + x.id).textContent = x.cheapest ? 'Cheapest you’ve entered' : ''; $('wt-' + x.id).hidden = !x.cheapest; $('wp-' + x.id).textContent = wtext(x); } }
 const gsave = () => { try { localStorage.setItem(GKEY, JSON.stringify(T)); } catch {} };
@@ -182,7 +190,17 @@ $('v-trip').addEventListener('input', e => {
   gsave(); gresults();
 });
 $('gfilter').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.where) T.where = b.dataset.where; else T.fit = !T.fit; gsave(); gresults(); });
-$('gcmp').addEventListener('click', e => { const b = e.target.closest('[data-to]'); if (!b) return; T.to = b.dataset.to; gfill(); gsave(); gways(); gresults(); scrollTo({ top: 0 }); });
+$('gcmp').addEventListener('click', e => {
+  const b = e.target.closest('[data-to]'); if (!b) return;
+  const go = () => { T.to = b.dataset.to; gfill(); gsave(); gways(); gresults(); scrollTo({ top: 0, behavior: 'instant' }); };
+  if (!document.startViewTransition || document.documentElement.dataset.motion === 'off') return go();
+  const from = b.querySelector('img'); let to; from.style.viewTransitionName = 'place';
+  const v = document.startViewTransition(() => { from.style.viewTransitionName = ''; go(); to = document.querySelector('.star'); to.style.animation = 'none'; to.style.viewTransitionName = 'place'; });
+  v.ready.catch(() => {}); v.finished.finally(() => { if (to) to.style.viewTransitionName = ''; });
+});
+// Movement stops while a scene is off screen, and the layers shift a little as a mouse moves.
+const seen = new IntersectionObserver(es => es.forEach(e => e.target.classList.toggle('still', !e.isIntersecting))); for (const i of ['gstage', 'cstage', 'gways', 'gcmp']) seen.observe($(i));
+if (matchMedia('(hover:hover)').matches) $('gstage').addEventListener('pointermove', e => { const r = $('gstage').getBoundingClientRect(); $('gscene').style.setProperty('--mx', ((e.clientX - r.left) / r.width * 2 - 1).toFixed(2)); });
 $('v-trip').addEventListener('change', e => { if (GF.some(k => e.target.id === 'g-' + k)) gfill(); });
 $('gocards').onclick = () => {
   const p = PLACES.find(x => x.id === T.to), b = chosen(waysTo(p)), c = G.cost(p, T, b), mid = i => Math.round((c.parts[i][1][0] + c.parts[i][1][1]) / 200) * 100 * T.people;

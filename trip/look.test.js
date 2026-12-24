@@ -9,3 +9,7 @@ test('every picture named in the page exists', () => { for (const m of html.matc
 test('every card has readable colours', () => {
   for (const c of CARDS) { assert.ok(L.COL[c.id], c.id); const [a, b] = L.ink(c.id); assert.ok(L.ratio(a, [255, 255, 255]) >= 4.5 && L.ratio(a, b) >= 4, c.id); }
 });
+test('every place has a scene that draws cleanly', () => {
+  const { SCENE, draw } = require('./scene.js');
+  for (const p of PLACES) { assert.ok(SCENE[p.id], p.id); const s = draw(p.id); assert.ok(s.length > 800 && !/NaN|undefined|null/.test(s), p.id); }
+});
