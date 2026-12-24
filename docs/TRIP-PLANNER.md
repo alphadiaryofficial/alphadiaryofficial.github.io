@@ -9,7 +9,7 @@ A static page in `trip/` with two views. **How to go** shows ways to reach a pla
 | `trip/places.js` | Destination facts: visa rules, direct routes, cost ranges, day plans, nearby airports |
 | `trip/go.js` | The calculation for ways to go, cost, warnings and steps |
 | `trip/index.html` | The page, both views |
-| `trip/*.test.js` | Checks. Run `node --test trip/` |
+| `trip/*.test.js` | Checks. Run `node --test trip/*.test.js` |
 
 ## Keeping the card facts right
 

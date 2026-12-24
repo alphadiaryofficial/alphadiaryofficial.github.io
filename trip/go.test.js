@@ -1,4 +1,4 @@
-// Run: node --test trip/
+// Run: node --test trip/*.test.js
 const test = require('node:test'), assert = require('node:assert');
 const G = require('./go.js'), { PLACES, NEAR } = require('./places.js'), P = id => PLACES.find(p => p.id === id);
 const t = o => ({ people: 4, days: 5, date: '2027-03-03', style: 'budget', ...o });

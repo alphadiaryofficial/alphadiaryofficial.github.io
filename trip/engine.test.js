@@ -1,4 +1,4 @@
-// Run: node --test trip/
+// Run: node --test trip/*.test.js
 const test = require('node:test'), assert = require('node:assert');
 const E = require('./engine.js'), { CARDS } = require('./cards.js');
 const by = (...ids) => ids.map(i => CARDS.find(c => c.id === i));
