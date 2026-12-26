@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "Konsa Card?",
+  "short_name": "Konsa Card",
+  "description": "See which of your credit cards gives the most back before you pay.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#edf3f0",
+  "theme_color": "#0b4f41",
+  "lang": "en-IN",
+  "categories": ["finance", "shopping"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
