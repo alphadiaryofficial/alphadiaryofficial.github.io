@@ -58,7 +58,7 @@ footer{color:var(--mute);font-size:14px;margin-top:28px}footer .link{display:blo
 <button class="big" id="pdf" type="button" hidden>Open the PDF</button><button class="link" id="again" type="button" hidden>Search another stock</button></div></section>
 
 <section id="err" class="card" role="alert" hidden><p id="msg" style="margin:0"></p></section>
-<footer>Banks, lenders and insurers cannot be valued yet. Not investment advice. <button class="link" id="forget" type="button" hidden>Remove the key from this phone</button></footer>
+<footer>Insurance companies cannot be valued yet. Not investment advice. <button class="link" id="forget" type="button" hidden>Remove the key from this phone</button></footer>
 </main>
 <script src="../nse-symbols.js"></script>
 <script>{
@@ -95,8 +95,8 @@ function draw(){
     b.type='button';n.textContent=x[1];s.textContent=x[0];b.append(n,s);b.onclick=()=>choose(x);l.append(b);return l}));
 }
 function home(){clearInterval(tick);clearTimeout(poll);job=null;mem.set('job',null);$('q').value='';if(!key)return show('setup');show('find');draw()}
-function choose(x){pick=x;show('pick');$('name').textContent=x[1];const no=/\bbank\b|\binsurance\b/i.test(x[1]);
-  $('sym').textContent=x[0]+(no?'. This looks like a bank or insurer, which the engine cannot value yet.':'');$('go').hidden=no}
+function choose(x){pick=x;show('pick');$('name').textContent=x[1];const no=/\b(insurance|assurance)\b/i.test(x[1]);
+  $('sym').textContent=x[0]+(no?'. This looks like an insurance company, which the engine cannot value yet.':'');$('go').hidden=no}
 
 async function start(){
   const x=pick;$('go').disabled=true;$('err').hidden=true;
