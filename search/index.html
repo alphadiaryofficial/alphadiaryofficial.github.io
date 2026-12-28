@@ -53,10 +53,10 @@ footer{color:var(--mute);font-size:14px;margin-top:28px}footer .link{display:blo
 
 <section id="find" hidden>
 <input id="q" type="search" placeholder="Company name" aria-label="Company name or symbol" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
-<div class="cols" id="head" hidden><h3>Your searches</h3><small class="fig">CMP</small><small class="fig">1-year target</small></div><ul id="list"></ul><button class="link" id="more" type="button" hidden></button><p id="asof" class="mute" hidden></p><p id="none" class="mute" hidden></p>
+<div class="cols" id="head" hidden><h3>Your searches</h3><small class="fig">Report price</small><small class="fig">1-year target</small></div><ul id="list"></ul><button class="link" id="more" type="button" hidden></button><p id="asof" class="mute" hidden>Price and target as printed in your latest report, made on the date shown.</p><p id="none" class="mute" hidden></p>
 </section>
 
-<section id="pick" hidden><div class="card"><h2 id="name"></h2><p class="mute" id="sym"></p>
+<section id="pick" hidden><div class="card"><h2 id="name"></h2><p class="mute" id="sym"></p><p class="mute" id="last" hidden></p>
 <button class="big" id="go" type="button">Get the report</button><button class="link" id="back" type="button">Search another stock</button></div></section>
 
 <section id="work" hidden><div class="card"><h2 id="wname"></h2>
@@ -95,27 +95,27 @@ function search(t){
     .filter(a=>a[0]<9).sort((a,b)=>a[0]-b[0]||a[1][1].length-b[1][1].length).slice(0,8).map(a=>a[1]);
 }
 const recent=()=>{try{return JSON.parse(mem.get('recent')||'[]').filter(s=>by.has(s))}catch{return[]}};
-let board={},all=false;try{board=JSON.parse(mem.get('board')||'{}')}catch{}
+let board={},all=false;try{board=JSON.parse(mem.get('reports')||'{}')}catch{}
 const rs=x=>'₹'+x.toLocaleString('en-IN',{maximumFractionDigits:x<100?2:0,minimumFractionDigits:x<100?2:0}),FEW=5;
-// the newest report of each stock, and its last close, from the private repository; prices and targets are per share as it is now
+// the newest report of each stock, with the figures printed in it, and the last close, from the private repository
 async function load(){
   if(!key)return;const raw={headers:{Accept:'application/vnd.github.raw+json'}},mine=key;
   try{
     const text=await(await api('contents/log/valuations.jsonl',raw)).text(),now=await api('contents/log/prices.json',raw).then(r=>r.json()).catch(()=>({})),got={};
     if(key!==mine)return;
-    for(const l of text.split('\n')){if(!l.trim())continue;const e=JSON.parse(l),p=now[e.symbol],k=p&&p.logged===e.logged?p.split:1;
-      const newer=p&&(p.logged===e.logged||p.day>=e.price_date);
-      got[e.symbol]={price:newer?p.price:e.price,day:newer?p.day:e.price_date,target:e.target?e.target/k:null,at:e.logged}}
-    board=got;mem.set('board',JSON.stringify(got));if(!$('find').hidden)draw();
+    for(const l of text.split('\n')){if(!l.trim())continue;const e=JSON.parse(l),p=now[e.symbol];
+      got[e.symbol]={price:e.price,made:e.valued_on,target:e.target||null,at:e.logged,close:p?p.price:null,day:p?p.day:null,split:!!p&&p.logged===e.logged&&p.split!==1}}
+    board=got;mem.set('reports',JSON.stringify(got));if(!$('find').hidden)draw();
   }catch(e){if(badKey(e)&&!$('find').hidden)fail(why(e))}          // offline: the last known figures stay, with their date
 }
+const date=x=>new Date(x+'T00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'2-digit'});
 const names=()=>{const first=recent();return[...first,...Object.keys(board).filter(s=>by.has(s)&&!first.includes(s)).sort((a,b)=>board[b].at.localeCompare(board[a].at))]};
 const put=(tag,text,cls)=>{const x=document.createElement(tag);x.textContent=text;if(cls)x.className=cls;return x};
 function row(x,figures){
   const l=document.createElement('li'),b=document.createElement('button'),f=board[x[0]],co=put('span',x[1],'co');b.type='button';b.append(co);
   if(figures){
     co.append(put('small',x[0]));const p=put('span','','n'),t=put('span','','n');
-    p.append(put('b',f?rs(f.price):'–'));t.append(put('b',f&&f.target?rs(f.target):f?'None':'–'));
+    p.append(put('b',f?rs(f.price):'–'));if(f)p.append(put('small',date(f.made)));t.append(put('b',f&&f.target?rs(f.target):f?'None':'–'));
     if(f&&f.target){const g=Math.round((f.target/f.price-1)*100);t.append(put('small',(g>0?'+':g<0?'−':'')+Math.abs(g)+'%',g>0?'up':g<0?'down':''))}
     b.append(p,t)
   }else b.append(put('small',x[0]));
@@ -126,16 +126,15 @@ function draw(){
   $('head').hidden=!!t||!xs.length;$('none').hidden=!!xs.length;$('none').textContent=t?'No NSE company matches. Try fewer letters.':'Start typing, such as Titan or HUL.';
   $('list').replaceChildren(...xs.map(x=>row(x,!t)));
   $('more').hidden=mine.length<=FEW;$('more').textContent=all?'Show fewer':'Show all '+mine.length;
-  const days=xs.map(x=>board[x[0]]).filter(Boolean).map(f=>f.day).sort();$('asof').hidden=!!t||!days.length;
-  const d=x=>new Date(x+'T00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
-  if(days.length)$('asof').textContent='Closing price on '+(days[0]===days.at(-1)?d(days[0]):d(days[0])+' to '+d(days.at(-1)))+'. Target from your latest report; the % is from this price.';
+  $('asof').hidden=!!t||!xs.some(x=>board[x[0]]);
 }
 const dark=()=>(document.documentElement.dataset.theme||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'))==='dark';
 const SUN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',MOON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.500 10.500z"/></svg>';
 function face(){$('theme').innerHTML=dark()?SUN:MOON;$('theme').setAttribute('aria-label',dark()?'Switch to white':'Switch to black')}
 function home(){clearInterval(tick);clearTimeout(poll);job=null;mem.set('job',null);$('q').value='';if(!key)return show('setup');show('find');draw();load()}
 function choose(x){pick=x;show('pick');$('name').textContent=x[1];const no=/\b(insurance|assurance)\b/i.test(x[1]);
-  $('sym').textContent=x[0]+(no?'. This looks like an insurance company, which the engine cannot value yet.':'');$('go').hidden=no}
+  $('sym').textContent=x[0]+(no?'. This looks like an insurance company, which the engine cannot value yet.':'');$('go').hidden=no;
+  const f=board[x[0]];$('last').hidden=!f||!f.close;if(f&&f.close)$('last').textContent='Last close: '+rs(f.close)+' on '+date(f.day)+(f.split?'. Shares were split or a bonus was given after your report, so do not compare it with the report price.':'')}
 
 async function start(){
   const x=pick;$('go').disabled=true;$('err').hidden=true;
@@ -187,7 +186,7 @@ $('save').onclick=async()=>{const v=$('token').value.trim();if(!v)return fail('P
   try{await api(FLOW);await api('contents/reports');mem.set('key',v);$('token').value='';if(mem.get('key')!==v){home();fail('This browser does not keep the key, so you will need to paste it next time.')}else home()}
   catch(e){key=old;fail(why(e))}
   $('save').disabled=false};
-$('forget').onclick=()=>{key=null;mem.set('key',null);mem.set('board',null);board={};home()};
+$('forget').onclick=()=>{key=null;mem.set('key',null);mem.set('board',null);mem.set('reports',null);board={};home()};
 $('more').onclick=()=>{all=!all;draw()};
 $('theme').onclick=()=>{const t=dark()?'light':'dark';document.documentElement.dataset.theme=t;mem.set('theme',t);face()};
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change',face);face();
