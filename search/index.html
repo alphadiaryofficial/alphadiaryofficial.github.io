@@ -7,28 +7,35 @@
 <link rel="icon" type="image/png" sizes="32x32" href="../icons/icon-32.png">
 <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600;700&display=swap">
+<script>try{const t=localStorage.getItem("search.theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch{}</script>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f6f5fb,#12111c);--card:light-dark(#fff,#1d1b2b);--ink:light-dark(#1b1f3b,#f0eefb);--mute:light-dark(#5d6485,#aaa8c4);--line:light-dark(#dcdaeb,#35324a);--hit:light-dark(#ece7ff,#2b2742);--btn:#5b46e0}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#000);--card:light-dark(#fff,#0d0d0d);--ink:light-dark(#000,#fff);--mute:light-dark(#595959,#a6a6a6);--line:light-dark(#d9d9d9,#333);--hit:light-dark(#f0f0f0,#1f1f1f);--up:light-dark(#0a7a3d,#4ccb82);--down:light-dark(#c01f1f,#ff7b72)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
 main{max-width:640px;margin:0 auto;padding:28px 16px 48px}
-h1{font-size:34px;line-height:1.1;margin:0 0 4px}h1+p{margin:0 0 20px;color:var(--mute)}
+h1{font-size:34px;line-height:1.1;margin:0 0 4px}.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.top+p{margin:0 0 20px;color:var(--mute)}
+#theme{flex:none;width:48px;height:48px;margin:-6px -4px 0 0;padding:0;display:grid;place-items:center;color:var(--ink);background:none;border:1px solid var(--line);border-radius:50%;cursor:pointer}#theme svg{width:22px;height:22px}
 h2{font-size:26px;line-height:1.15;margin:0;overflow-wrap:anywhere}h3{font-size:16px;margin:22px 0 4px}
-input{width:100%;height:60px;padding:0 18px;font:600 19px "Hanken Grotesk",system-ui,sans-serif;color:var(--ink);background:var(--card);border:2px solid var(--btn);border-radius:12px}
-:focus-visible{outline:3px solid #7c6cf2;outline-offset:2px}
+input{width:100%;height:60px;padding:0 18px;font:600 19px "Hanken Grotesk",system-ui,sans-serif;color:var(--ink);background:var(--card);border:2px solid var(--ink);border-radius:12px}
+:focus-visible{outline:3px solid light-dark(#767676,#8c8c8c);outline-offset:2px}
 ul{list-style:none;margin:8px 0;padding:0}
 ul button{display:flex;justify-content:space-between;align-items:center;gap:14px;width:100%;min-height:52px;padding:8px 10px;font:inherit;color:inherit;text-align:start;background:none;border:0;border-bottom:1px solid var(--line);cursor:pointer}
-ul button:hover{background:var(--hit)}small{color:var(--mute);font-size:14px;flex:none}
+ul button:hover{background:var(--hit)}small{color:var(--mute);font-size:14px}
+ul small{flex:none}ul .co{flex:1;overflow-wrap:anywhere;line-height:1.3}ul .co small,ul .n small{display:block}
+.n{flex:none;width:84px;text-align:end;line-height:1.3;font-variant-numeric:tabular-nums}.n b{font-weight:600}.n .up{color:var(--up)}.n .down{color:var(--down)}
+.cols{display:flex;gap:14px;align-items:flex-end;padding:0 10px;margin-top:22px}.cols h3{flex:1;margin:0}.cols small{flex:none;width:84px;text-align:end}
+@media(max-width:350px){.n,.cols small{width:72px}ul button,.cols{gap:8px;padding-inline:4px}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin-top:18px}
-.big{display:flex;align-items:center;justify-content:center;width:100%;min-height:58px;margin-top:16px;padding:10px 18px;background:var(--btn);color:#fff;font:700 18px "Hanken Grotesk",system-ui,sans-serif;text-decoration:none;text-align:center;border:0;border-radius:12px;cursor:pointer}
+.big{display:flex;align-items:center;justify-content:center;width:100%;min-height:58px;margin-top:16px;padding:10px 18px;background:var(--ink);color:var(--bg);font:700 18px "Hanken Grotesk",system-ui,sans-serif;text-decoration:none;text-align:center;border:0;border-radius:12px;cursor:pointer}
 .big:disabled{opacity:.6}.link{min-height:44px;margin-top:8px;padding:0;background:none;border:0;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
 #clock{font-size:64px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums;margin:18px 0 12px}
-#track{height:10px;border-radius:5px;background:var(--hit);overflow:hidden}#fill{height:100%;width:0;background:#2fb886}
+#track{height:10px;border-radius:5px;background:var(--hit);overflow:hidden}#fill{height:100%;width:0;background:var(--ink)}
 #now{font-weight:600;margin:12px 0 0}.mute{color:var(--mute);margin:4px 0 0}
-#err{border-color:#c81e1e}ol{padding-inline-start:22px}ol li{padding-block:4px}
+#err{border-color:var(--down)}ol{padding-inline-start:22px}ol li{padding-block:4px}
 footer{color:var(--mute);font-size:14px;margin-top:28px}footer .link{display:block}
 </style></head><body><main>
-<h1>Search a stock</h1><p>Tap once. The result comes to your Gmail.</p>
+<div class="top"><h1>Search a stock</h1><button id="theme" type="button"></button></div><p>Tap once. The result comes to your Gmail.</p>
 
 <section id="setup" hidden><div class="card">
 <h2>One-time setup</h2>
@@ -46,7 +53,7 @@ footer{color:var(--mute);font-size:14px;margin-top:28px}footer .link{display:blo
 
 <section id="find" hidden>
 <input id="q" type="search" placeholder="Company name" aria-label="Company name or symbol" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
-<h3 id="head" hidden>Your last searches</h3><ul id="list"></ul><p id="none" class="mute" hidden></p>
+<div class="cols" id="head" hidden><h3>Your searches</h3><small class="fig">CMP</small><small class="fig">1-year target</small></div><ul id="list"></ul><button class="link" id="more" type="button" hidden></button><p id="asof" class="mute" hidden></p><p id="none" class="mute" hidden></p>
 </section>
 
 <section id="pick" hidden><div class="card"><h2 id="name"></h2><p class="mute" id="sym"></p>
@@ -88,13 +95,45 @@ function search(t){
     .filter(a=>a[0]<9).sort((a,b)=>a[0]-b[0]||a[1][1].length-b[1][1].length).slice(0,8).map(a=>a[1]);
 }
 const recent=()=>{try{return JSON.parse(mem.get('recent')||'[]').filter(s=>by.has(s))}catch{return[]}};
-function draw(){
-  const t=$('q').value.trim(),xs=t?search(t):recent().map(s=>by.get(s));
-  $('head').hidden=!!t||!xs.length;$('none').hidden=!!xs.length;$('none').textContent=t?'No NSE company matches. Try fewer letters.':'Start typing, such as Titan or HUL.';
-  $('list').replaceChildren(...xs.map(x=>{const l=document.createElement('li'),b=document.createElement('button'),n=document.createElement('span'),s=document.createElement('small');
-    b.type='button';n.textContent=x[1];s.textContent=x[0];b.append(n,s);b.onclick=()=>choose(x);l.append(b);return l}));
+let board={},all=false;try{board=JSON.parse(mem.get('board')||'{}')}catch{}
+const rs=x=>'₹'+x.toLocaleString('en-IN',{maximumFractionDigits:x<100?2:0,minimumFractionDigits:x<100?2:0}),FEW=5;
+// the newest report of each stock, and its last close, from the private repository; prices and targets are per share as it is now
+async function load(){
+  if(!key)return;const raw={headers:{Accept:'application/vnd.github.raw+json'}},mine=key;
+  try{
+    const text=await(await api('contents/log/valuations.jsonl',raw)).text(),now=await api('contents/log/prices.json',raw).then(r=>r.json()).catch(()=>({})),got={};
+    if(key!==mine)return;
+    for(const l of text.split('\n')){if(!l.trim())continue;const e=JSON.parse(l),p=now[e.symbol],k=p&&p.logged===e.logged?p.split:1;
+      const newer=p&&(p.logged===e.logged||p.day>=e.price_date);
+      got[e.symbol]={price:newer?p.price:e.price,day:newer?p.day:e.price_date,target:e.target?e.target/k:null,at:e.logged}}
+    board=got;mem.set('board',JSON.stringify(got));if(!$('find').hidden)draw();
+  }catch(e){if(badKey(e)&&!$('find').hidden)fail(why(e))}          // offline: the last known figures stay, with their date
 }
-function home(){clearInterval(tick);clearTimeout(poll);job=null;mem.set('job',null);$('q').value='';if(!key)return show('setup');show('find');draw()}
+const names=()=>{const first=recent();return[...first,...Object.keys(board).filter(s=>by.has(s)&&!first.includes(s)).sort((a,b)=>board[b].at.localeCompare(board[a].at))]};
+const put=(tag,text,cls)=>{const x=document.createElement(tag);x.textContent=text;if(cls)x.className=cls;return x};
+function row(x,figures){
+  const l=document.createElement('li'),b=document.createElement('button'),f=board[x[0]],co=put('span',x[1],'co');b.type='button';b.append(co);
+  if(figures){
+    co.append(put('small',x[0]));const p=put('span','','n'),t=put('span','','n');
+    p.append(put('b',f?rs(f.price):'–'));t.append(put('b',f&&f.target?rs(f.target):f?'None':'–'));
+    if(f&&f.target){const g=Math.round((f.target/f.price-1)*100);t.append(put('small',(g>0?'+':g<0?'−':'')+Math.abs(g)+'%',g>0?'up':g<0?'down':''))}
+    b.append(p,t)
+  }else b.append(put('small',x[0]));
+  b.onclick=()=>choose(x);l.append(b);return l;
+}
+function draw(){
+  const t=$('q').value.trim(),mine=t?[]:names(),xs=t?search(t):(all?mine:mine.slice(0,FEW)).map(s=>by.get(s));
+  $('head').hidden=!!t||!xs.length;$('none').hidden=!!xs.length;$('none').textContent=t?'No NSE company matches. Try fewer letters.':'Start typing, such as Titan or HUL.';
+  $('list').replaceChildren(...xs.map(x=>row(x,!t)));
+  $('more').hidden=mine.length<=FEW;$('more').textContent=all?'Show fewer':'Show all '+mine.length;
+  const days=xs.map(x=>board[x[0]]).filter(Boolean).map(f=>f.day).sort();$('asof').hidden=!!t||!days.length;
+  const d=x=>new Date(x+'T00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
+  if(days.length)$('asof').textContent='Closing price on '+(days[0]===days.at(-1)?d(days[0]):d(days[0])+' to '+d(days.at(-1)))+'. Target from your latest report; the % is from this price.';
+}
+const dark=()=>(document.documentElement.dataset.theme||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'))==='dark';
+const SUN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',MOON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.500 10.500z"/></svg>';
+function face(){$('theme').innerHTML=dark()?SUN:MOON;$('theme').setAttribute('aria-label',dark()?'Switch to white':'Switch to black')}
+function home(){clearInterval(tick);clearTimeout(poll);job=null;mem.set('job',null);$('q').value='';if(!key)return show('setup');show('find');draw();load()}
 function choose(x){pick=x;show('pick');$('name').textContent=x[1];const no=/\b(insurance|assurance)\b/i.test(x[1]);
   $('sym').textContent=x[0]+(no?'. This looks like an insurance company, which the engine cannot value yet.':'');$('go').hidden=no}
 
@@ -148,11 +187,14 @@ $('save').onclick=async()=>{const v=$('token').value.trim();if(!v)return fail('P
   try{await api(FLOW);await api('contents/reports');mem.set('key',v);$('token').value='';if(mem.get('key')!==v){home();fail('This browser does not keep the key, so you will need to paste it next time.')}else home()}
   catch(e){key=old;fail(why(e))}
   $('save').disabled=false};
-$('forget').onclick=()=>{key=null;mem.set('key',null);home()};
+$('forget').onclick=()=>{key=null;mem.set('key',null);mem.set('board',null);board={};home()};
+$('more').onclick=()=>{all=!all;draw()};
+$('theme').onclick=()=>{const t=dark()?'light':'dark';document.documentElement.dataset.theme=t;mem.set('theme',t);face()};
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',face);face();
 $('q').addEventListener('input',draw);
 $('q').addEventListener('keydown',e=>{if(e.key==='Enter'&&$('q').value.trim()){const x=search($('q').value)[0];if(x){$('q').blur();choose(x)}}});
 $('go').onclick=start;$('back').onclick=$('again').onclick=home;$('pdf').onclick=open;
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&job&&!job.end)look()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(job&&!job.end)look();else if(!$('find').hidden)load()});
 try{job=JSON.parse(mem.get('job')||'null')}catch{}
 if(key&&job&&Date.now()-job.t<36e5)follow();else home();
 }</script></body></html>
