@@ -1,15 +1,15 @@
 {
- "date": "2026-12-31",
+ "date": "2027-01-01",
  "close": {
-  "Nifty Midcap 100": 60870.75,
-  "Nifty Midcap 150": 22297.65,
-  "Nifty Smallcap 100": 19322.55,
-  "Nifty Smallcap 250": 17626.7
+  "Nifty Midcap 100": 60795.45,
+  "Nifty Midcap 150": 22262.35,
+  "Nifty Smallcap 100": 19336.9,
+  "Nifty Smallcap 250": 17650.0
  },
  "change": {
-  "Nifty Midcap 100": 0.0075,
-  "Nifty Midcap 150": 0.0073,
-  "Nifty Smallcap 100": 0.0033,
-  "Nifty Smallcap 250": 0.006
+  "Nifty Midcap 100": -0.0012,
+  "Nifty Midcap 150": -0.0016,
+  "Nifty Smallcap 100": 0.0007000000000000001,
+  "Nifty Smallcap 250": 0.0013
  }
 }
